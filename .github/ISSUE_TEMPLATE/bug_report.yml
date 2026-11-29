@@ -1,0 +1,59 @@
+name: 🐛 Bug report
+description: Report a reproducible bug.
+labels: ['bug', 'pending triage']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Issues **without a working reproduction link will be closed**.
+        Start from a fresh Nuxt project on StackBlitz (https://nuxt.new), add `@kurashina-design/nuxt-sortable`, and reduce it to the minimum that shows the bug.
+  - type: input
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: A link to a minimal reproduction on StackBlitz, CodeSandbox, or a GitHub repository.
+      placeholder: https://stackblitz.com/edit/...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Drag the first item below the second
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include any console errors.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Output of `npx nuxt info`, plus the browser and OS where it happens.
+      render: shell
+    validations:
+      required: true
+  - type: dropdown
+    id: api
+    attributes:
+      label: Which API are you using?
+      multiple: true
+      options:
+        - useSortable
+        - <SortableList>
+        - <SortableVirtualList>
+        - engineOptions (engine-specific)
+    validations:
+      required: true

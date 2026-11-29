@@ -1,0 +1,163 @@
+import { describe, expect, it, vi } from 'vitest'
+import { createPragmaticInstance } from '../../src/runtime/adapters/pragmatic'
+import type { EngineContext } from '../../src/runtime/core/engine'
+import { resolveOptions } from '../../src/runtime/core/options'
+import type { UseSortableOptions } from '../../src/runtime/core/types'
+import { createFakePragmatic } from './helpers/fake-pragmatic'
+
+/**
+ * A virtual-list-like container: only rows 10..13 of a longer list are rendered,
+ * and their data index lives in `data-index` (DOM position != data index).
+ */
+function createVirtualContainer(indexes = [10, 11, 12, 13]) {
+  const container = document.createElement('div')
+  container.innerHTML = indexes.map(i => `<div data-index="${i}"><span class="handle">⠿</span><input> row ${i}</div>`).join('')
+  document.body.appendChild(container)
+  return container
+}
+
+function createContext(container: HTMLElement, options: UseSortableOptions<unknown> = {}, overrides: Partial<EngineContext> = {}) {
+  const emit = { start: vi.fn(), over: vi.fn(), drop: vi.fn(), cancel: vi.fn() }
+  const ctx: EngineContext = {
+    container,
+    getItems: () => Array.from(container.querySelectorAll<HTMLElement>(':scope > [data-index]')),
+    getIndex: el => (el.parentElement === container ? Number(el.dataset.index) : -1),
+    canDrag: () => true,
+    options: resolveOptions(undefined, options, false),
+    emit,
+    ...overrides,
+  }
+  return { ctx, emit }
+}
+
+const row = (container: HTMLElement, index: number) => container.querySelector<HTMLElement>(`[data-index="${index}"]`)!
+const flushObserver = () => new Promise(resolve => setTimeout(resolve, 0))
+
+describe('Pragmatic adapter', () => {
+  it('registers every rendered item as a draggable and a drop target', () => {
+    const fake = createFakePragmatic()
+    const container = createVirtualContainer()
+    createPragmaticInstance(fake.api, createContext(container).ctx)
+    expect(fake.draggables.size).toBe(4)
+    expect(fake.dropTargets.size).toBe(4)
+  })
+
+  it('reports data indices (not DOM positions) and never moves DOM nodes', () => {
+    const fake = createFakePragmatic()
+    const container = createVirtualContainer()
+    const { ctx, emit } = createContext(container)
+    createPragmaticInstance(fake.api, ctx)
+    const html = container.innerHTML
+
+    fake.drag(row(container, 10), row(container, 12), 'bottom')
+    expect(emit.start).toHaveBeenCalledWith(10)
+    expect(emit.over).toHaveBeenLastCalledWith(12, { index: 12, edge: 'after' })
+    expect(emit.drop).toHaveBeenCalledWith(10, 12)
+    expect(container.innerHTML).toBe(html)
+  })
+
+  it('maps the closest edge to a destination index', () => {
+    const fake = createFakePragmatic()
+    const container = createVirtualContainer()
+    const { ctx, emit } = createContext(container)
+    createPragmaticInstance(fake.api, ctx)
+    fake.drag(row(container, 13), row(container, 11), 'top')
+    expect(emit.drop).toHaveBeenLastCalledWith(13, 11)
+    fake.drag(row(container, 10), row(container, 12), 'top')
+    expect(emit.drop).toHaveBeenLastCalledWith(10, 11)
+  })
+
+  it('uses left/right edges on the horizontal axis', () => {
+    const fake = createFakePragmatic()
+    const container = createVirtualContainer()
+    const { ctx, emit } = createContext(container, { axis: 'horizontal' })
+    createPragmaticInstance(fake.api, ctx)
+    fake.drag(row(container, 10), row(container, 12), 'right')
+    expect(emit.drop).toHaveBeenLastCalledWith(10, 12)
+    expect(emit.over).toHaveBeenLastCalledWith(12, { index: 12, edge: 'after' })
+  })
+
+  it('hides the indicator when the drop would not change the order', () => {
+    const fake = createFakePragmatic()
+    const container = createVirtualContainer()
+    const { ctx, emit } = createContext(container)
+    createPragmaticInstance(fake.api, ctx)
+    fake.drag(row(container, 11), row(container, 12), 'top')
+    expect(emit.over).toHaveBeenLastCalledWith(11, null)
+    expect(emit.drop).toHaveBeenLastCalledWith(11, 11)
+  })
+
+  it('cancels when dropped outside the list', () => {
+    const fake = createFakePragmatic()
+    const container = createVirtualContainer()
+    const { ctx, emit } = createContext(container)
+    createPragmaticInstance(fake.api, ctx)
+    fake.drag(row(container, 10), null)
+    expect(emit.over).toHaveBeenLastCalledWith(null, null)
+    expect(emit.cancel).toHaveBeenCalledTimes(1)
+    expect(emit.drop).not.toHaveBeenCalled()
+  })
+
+  it('ignores drags that belong to another list', () => {
+    const fake = createFakePragmatic()
+    const a = createVirtualContainer([0, 1])
+    const b = createVirtualContainer([0, 1])
+    const ctxA = createContext(a)
+    const ctxB = createContext(b)
+    createPragmaticInstance(fake.api, ctxA.ctx)
+    createPragmaticInstance(fake.api, ctxB.ctx)
+    fake.drag(row(a, 0), row(b, 1))
+    expect(ctxA.emit.start).toHaveBeenCalledTimes(1)
+    expect(ctxB.emit.start).not.toHaveBeenCalled()
+    expect(ctxA.emit.cancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('respects disabled, canDrag, handle and ignore', () => {
+    const fake = createFakePragmatic()
+    const container = createVirtualContainer()
+    const { ctx } = createContext(container, { handle: '.handle', ignore: 'input' }, { canDrag: index => index !== 11 })
+    const engine = createPragmaticInstance(fake.api, ctx)
+    const canDrag = (index: number) => fake.draggableOf(row(container, index))!.canDrag!({})
+
+    expect(fake.draggableOf(row(container, 10))!.dragHandle).toBe(row(container, 10).querySelector('.handle'))
+    expect(canDrag(10)).toBe(true)
+    expect(canDrag(11)).toBe(false)
+
+    row(container, 12).querySelector('input')!.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    expect(canDrag(12)).toBe(false)
+    row(container, 12).dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    expect(canDrag(12)).toBe(true)
+
+    engine.update(resolveOptions(undefined, { handle: '.handle', ignore: 'input' }, true))
+    expect(canDrag(10)).toBe(false)
+  })
+
+  it('registers rows that are rendered later (e.g. while scrolling)', async () => {
+    const fake = createFakePragmatic()
+    const container = createVirtualContainer([0, 1])
+    createPragmaticInstance(fake.api, createContext(container).ctx)
+    container.firstElementChild!.remove()
+    container.insertAdjacentHTML('beforeend', '<div data-index="2">row 2</div><div data-index="3">row 3</div>')
+    await flushObserver()
+    expect(fake.draggables.size).toBe(3)
+    expect(fake.draggableOf(row(container, 3))).toBeDefined()
+  })
+
+  it('auto-scrolls the scroll element when one is given', () => {
+    const fake = createFakePragmatic()
+    const container = createVirtualContainer()
+    const scrollElement = document.createElement('div')
+    createPragmaticInstance(fake.api, createContext(container, {}, { scrollElement }).ctx)
+    expect(fake.autoScroll).toHaveBeenCalledWith(expect.objectContaining({ element: scrollElement }))
+  })
+
+  it('cleans up everything on destroy', () => {
+    const fake = createFakePragmatic()
+    const container = createVirtualContainer()
+    const engine = createPragmaticInstance(fake.api, createContext(container).ctx)
+    engine.destroy()
+    expect(fake.draggables.size).toBe(0)
+    expect(fake.dropTargets.size).toBe(0)
+    expect(fake.monitors.size).toBe(0)
+  })
+})

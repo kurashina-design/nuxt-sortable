@@ -1,0 +1,21 @@
+name: 💡 Feature request
+description: Suggest an idea or improvement.
+labels: ['enhancement', 'pending triage']
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API or behavior
+      description: Keep in mind that the public API must stay engine-agnostic (no SortableJS-specific names).
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":semanticCommitTypeAll(chore)",
+    "schedule:weekly"
+  ],
+  "rangeStrategy": "bump",
+  "lockFileMaintenance": {
+    "enabled": true
+  },
+  "packageRules": [
+    {
+      "groupName": "nuxt",
+      "matchPackageNames": ["nuxt", "@nuxt/**"]
+    },
+    {
+      "groupName": "drag-and-drop engines",
+      "matchPackageNames": ["sortablejs", "@types/sortablejs", "@atlaskit/pragmatic-drag-and-drop**", "@tanstack/vue-virtual"]
+    },
+    {
+      "description": "Engine major updates may change behaviour; review manually.",
+      "matchPackageNames": ["sortablejs", "@atlaskit/pragmatic-drag-and-drop**", "@tanstack/vue-virtual"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    }
+  ]
+}

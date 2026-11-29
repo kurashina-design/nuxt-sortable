@@ -1,0 +1,143 @@
+import { describe, expect, it, vi } from 'vitest'
+import type Sortable from 'sortablejs'
+import { createSortableJsInstance } from '../../src/runtime/adapters/sortablejs'
+import type { EngineContext } from '../../src/runtime/core/engine'
+import { resolveOptions } from '../../src/runtime/core/options'
+
+/** Captures the options the adapter passes to SortableJS so tests can drive its callbacks. */
+function createFakeSortable() {
+  let captured: Sortable.Options = {}
+  const instance = { option: vi.fn(), destroy: vi.fn() }
+  const Ctor = { create: vi.fn((_el: HTMLElement, options: Sortable.Options) => {
+    captured = options
+    return instance
+  }) } as unknown as typeof Sortable
+  return { Ctor, instance, options: () => captured }
+}
+
+/** A container shaped like Vue's SSR-hydrated v-for: fragment anchors around the items. */
+function createContainer() {
+  const container = document.createElement('ul')
+  container.innerHTML = '<!--[--><li>a</li><li>b</li><li>c</li><li>d</li><!--]-->'
+  return container
+}
+
+function createContext(container: HTMLElement, overrides: Partial<EngineContext> = {}) {
+  const emit = { start: vi.fn(), over: vi.fn(), drop: vi.fn(), cancel: vi.fn() }
+  const ctx: EngineContext = {
+    container,
+    getItems: () => Array.from(container.children) as HTMLElement[],
+    getIndex: el => Array.from(container.children).indexOf(el),
+    canDrag: () => true,
+    options: resolveOptions(undefined, {}, false),
+    emit,
+    ...overrides,
+  }
+  return { ctx, emit }
+}
+
+const text = (el: HTMLElement) => Array.from(el.childNodes).map(n => n.nodeType === 8 ? `<!--${(n as Comment).data}-->` : n.textContent).join('')
+const sortableEvent = (fields: Partial<Sortable.SortableEvent>) => fields as Sortable.SortableEvent
+
+describe('SortableJS adapter', () => {
+  it('restores the DOM moved by SortableJS before emitting the drop intent', () => {
+    const container = createContainer()
+    const { Ctor, options } = createFakeSortable()
+    const { ctx, emit } = createContext(container)
+    createSortableJsInstance(Ctor, ctx)
+
+    const item = container.children[0] as HTMLElement
+    options().onStart!(sortableEvent({ item, oldDraggableIndex: 0 }))
+    expect(emit.start).toHaveBeenCalledWith(0)
+
+    // Simulate SortableJS moving "a" after "c" during the drag.
+    container.insertBefore(item, container.children[3]!)
+    expect(text(container)).toBe('<!--[-->bcad<!--]-->')
+
+    emit.drop.mockImplementation(() => {
+      // At the moment the intent is emitted, the DOM must be back in its original order.
+      expect(text(container)).toBe('<!--[-->abcd<!--]-->')
+    })
+    options().onEnd!(sortableEvent({ item, oldDraggableIndex: 0, newDraggableIndex: 2 }))
+    expect(emit.drop).toHaveBeenCalledWith(0, 2)
+  })
+
+  it('restores the last item without moving it past the fragment end anchor', () => {
+    const container = createContainer()
+    const { Ctor, options } = createFakeSortable()
+    const { ctx } = createContext(container)
+    createSortableJsInstance(Ctor, ctx)
+
+    const item = container.children[3] as HTMLElement
+    options().onStart!(sortableEvent({ item, oldDraggableIndex: 3 }))
+    container.insertBefore(item, container.children[0]!)
+    options().onEnd!(sortableEvent({ item, oldDraggableIndex: 3, newDraggableIndex: 0 }))
+    expect(text(container)).toBe('<!--[-->abcd<!--]-->')
+  })
+
+  it('forwards prospective drop indices', () => {
+    const container = createContainer()
+    const { Ctor, options } = createFakeSortable()
+    const { ctx, emit } = createContext(container)
+    createSortableJsInstance(Ctor, ctx)
+    options().onChange!(sortableEvent({ newDraggableIndex: 3 }))
+    expect(emit.over).toHaveBeenCalledWith(3)
+  })
+
+  it('filters ignored elements and items rejected by canDrag', () => {
+    const container = document.createElement('ul')
+    container.innerHTML = '<li><input></li><li>b</li>'
+    const { Ctor, options } = createFakeSortable()
+    const { ctx } = createContext(container, {
+      options: resolveOptions(undefined, { ignore: 'input' }, false),
+      canDrag: index => index !== 1,
+    })
+    createSortableJsInstance(Ctor, ctx)
+    const filter = options().filter as (evt: Event, item: HTMLElement) => boolean
+    const [first, second] = Array.from(container.children) as HTMLElement[]
+
+    expect(filter({ target: first!.querySelector('input') } as unknown as Event, first!)).toBe(true)
+    expect(filter({ target: first } as unknown as Event, first!)).toBe(false)
+    expect(filter({ target: second } as unknown as Event, second!)).toBe(true)
+  })
+
+  it('passes engineOptions through but chains reserved callbacks', () => {
+    const container = createContainer()
+    const { Ctor, options } = createFakeSortable()
+    const userOnEnd = vi.fn()
+    const { ctx, emit } = createContext(container, {
+      engineOptions: { forceFallback: true, onEnd: userOnEnd },
+    })
+    createSortableJsInstance(Ctor, ctx)
+    expect(options().forceFallback).toBe(true)
+
+    const item = container.children[1] as HTMLElement
+    options().onStart!(sortableEvent({ item, oldDraggableIndex: 1 }))
+    options().onEnd!(sortableEvent({ item, oldDraggableIndex: 1, newDraggableIndex: 1 }))
+    expect(emit.drop).toHaveBeenCalledWith(1, 1)
+    expect(userOnEnd).toHaveBeenCalledTimes(1)
+  })
+
+  it('updates SortableJS options when engine-agnostic options change', () => {
+    const container = createContainer()
+    const { Ctor, instance } = createFakeSortable()
+    const { ctx } = createContext(container)
+    const engine = createSortableJsInstance(Ctor, ctx)
+    engine.update(resolveOptions(undefined, {}, true))
+    expect(instance.option).toHaveBeenCalledWith('disabled', true)
+  })
+
+  it('cancels and restores the DOM when destroyed mid-drag', () => {
+    const container = createContainer()
+    const { Ctor, instance, options } = createFakeSortable()
+    const { ctx, emit } = createContext(container)
+    const engine = createSortableJsInstance(Ctor, ctx)
+    const item = container.children[0] as HTMLElement
+    options().onStart!(sortableEvent({ item, oldDraggableIndex: 0 }))
+    container.appendChild(item)
+    engine.destroy()
+    expect(text(container)).toBe('<!--[-->abcd<!--]-->')
+    expect(emit.cancel).toHaveBeenCalledTimes(1)
+    expect(instance.destroy).toHaveBeenCalledTimes(1)
+  })
+})

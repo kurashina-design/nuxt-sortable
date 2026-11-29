@@ -1,0 +1,90 @@
+import type { SortableActivation, SortableAxis } from './types'
+
+/**
+ * INTERNAL engine contract. Not part of the public API.
+ *
+ * Responsibilities:
+ * - The engine (via its adapter) detects drags and reports *intents* through `emit`.
+ * - The module owns the data: it updates the array and lets Vue re-render.
+ * - If the engine moves DOM nodes during a drag, the adapter MUST restore the
+ *   original DOM order before calling `emit.drop` / `emit.cancel`.
+ */
+
+/** Options after defaults are merged. Engine-agnostic. */
+export interface ResolvedEngineOptions {
+  itemSelector?: string
+  handle?: string
+  ignore?: string
+  axis?: SortableAxis
+  activation: SortableActivation
+  animation?: number | false
+  disabled: boolean
+}
+
+export interface EngineCapabilities {
+  activationDelay: boolean
+  activationTolerance: boolean
+  activationDistance: boolean
+  activationTouchOnly: boolean
+  animation: boolean
+  keyboard: boolean
+  /** Works when only part of the list is rendered (virtual scrolling). */
+  virtualization: boolean
+}
+
+/** Where an indicator-style engine would draw the drop line: before or after the item at `index`. */
+export interface DropIndicatorHint {
+  index: number
+  edge: 'before' | 'after'
+}
+
+/**
+ * All indices are DATA indices (positions in the bound array), never DOM positions.
+ * Use `ctx.getIndex(element)` to translate an item element.
+ */
+export interface EngineEmit {
+  /** A drag started on the item at `index`. */
+  start: (index: number) => void
+  /**
+   * The prospective drop index changed (`null` when outside the list).
+   * Engines that don't move DOM nodes pass a `hint` so a drop indicator can be drawn.
+   */
+  over: (index: number | null, hint?: DropIndicatorHint | null) => void
+  /** The drag finished. `from === to` means the order did not change. */
+  drop: (from: number, to: number) => void
+  /** The drag was cancelled; the order must not change. */
+  cancel: () => void
+}
+
+export interface EngineContext {
+  container: HTMLElement
+  /**
+   * Item elements currently in the DOM. In a virtual list this is only the rendered subset,
+   * so do not use positions in this array as data indices.
+   */
+  getItems: () => HTMLElement[]
+  /** Data index of an item element, or `-1` if it is not an item of this list. */
+  getIndex: (element: HTMLElement) => number
+  /** The element that scrolls during a drag (virtual lists). Engines may use it for auto-scroll. */
+  scrollElement?: HTMLElement
+  /** Whether the item at `index` may be dragged. */
+  canDrag: (index: number) => boolean
+  options: ResolvedEngineOptions
+  /** Raw, engine-specific options from the user. */
+  engineOptions?: Record<string, unknown>
+  emit: EngineEmit
+}
+
+export interface EngineInstance {
+  update: (options: ResolvedEngineOptions) => void
+  /** The set of items changed (re-register items for item-based engines). */
+  refresh: () => void
+  destroy: () => void
+}
+
+export interface EngineAdapter {
+  name: string
+  capabilities: EngineCapabilities
+  /** May load the engine lazily; must only be called on the client. */
+  mount: (ctx: EngineContext) => Promise<EngineInstance>
+}

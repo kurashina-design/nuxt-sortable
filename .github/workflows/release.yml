@@ -1,0 +1,50 @@
+name: release
+
+# Publishes to npm when a version tag (created by `yarn release`) is pushed.
+# Uses npm trusted publishing (OIDC) with provenance; no npm token is stored in the repository.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          registry-url: https://registry.npmjs.org
+
+      - name: Enable Corepack
+        run: npm i -g --force corepack@latest && corepack enable
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Install Chromium for browser tests
+        run: yarn playwright-core install --with-deps chromium
+
+      - name: Prepare
+        run: yarn dev:prepare
+
+      - name: Lint, type check and test
+        run: yarn lint && yarn test:types && yarn test
+
+      - name: Publish to npm
+        run: npm publish --provenance --access public
+
+      - name: Create GitHub release
+        run: npx changelogen@latest gh release ${{ github.ref_name }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

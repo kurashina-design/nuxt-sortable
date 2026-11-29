@@ -1,0 +1,101 @@
+{
+  "name": "@kurashina-design/nuxt-sortable",
+  "version": "0.0.0",
+  "description": "SSR-safe, engine-agnostic sortable lists for Nuxt",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kurashina-design/nuxt-sortable.git"
+  },
+  "homepage": "https://github.com/kurashina-design/nuxt-sortable#readme",
+  "bugs": {
+    "url": "https://github.com/kurashina-design/nuxt-sortable/issues"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Tomohiro Kaneda (Kurashina Design)",
+    "email": "oss@kurashina.jp"
+  },
+  "keywords": [
+    "nuxt",
+    "nuxt-module",
+    "sortable",
+    "drag-and-drop",
+    "dnd",
+    "vue"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/types.d.mts",
+      "import": "./dist/module.mjs"
+    }
+  },
+  "main": "./dist/module.mjs",
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "packageManager": "yarn@4.18.1",
+  "workspaces": [
+    "playground"
+  ],
+  "scripts": {
+    "prepack": "nuxt-module-build build",
+    "dev": "yarn dev:prepare && nuxt dev playground",
+    "dev:build": "nuxt build playground",
+    "dev:prepare": "nuxt-module-build build --stub && nuxt-module-build prepare && nuxt prepare playground",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest watch",
+    "test:types": "vue-tsc --noEmit && cd playground && vue-tsc --noEmit",
+    "release": "yarn lint && yarn test:types && yarn test && changelogen --release --push"
+  },
+  "dependencies": {
+    "@nuxt/kit": "^4.6.4",
+    "sortablejs": "^1.15.7"
+  },
+  "peerDependencies": {
+    "@atlaskit/pragmatic-drag-and-drop": "^4.0.0",
+    "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "^3.2.1",
+    "@atlaskit/pragmatic-drag-and-drop-hitbox": "^3.0.0",
+    "@tanstack/vue-virtual": "^3.13.0"
+  },
+  "peerDependenciesMeta": {
+    "@atlaskit/pragmatic-drag-and-drop": {
+      "optional": true
+    },
+    "@atlaskit/pragmatic-drag-and-drop-auto-scroll": {
+      "optional": true
+    },
+    "@atlaskit/pragmatic-drag-and-drop-hitbox": {
+      "optional": true
+    },
+    "@tanstack/vue-virtual": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@atlaskit/pragmatic-drag-and-drop": "^4.0.0",
+    "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "^3.2.1",
+    "@atlaskit/pragmatic-drag-and-drop-hitbox": "^3.0.0",
+    "@nuxt/devtools": "^3.4.2",
+    "@nuxt/eslint-config": "^1.17.0",
+    "@nuxt/module-builder": "^1.0.3",
+    "@nuxt/schema": "^4.6.4",
+    "@nuxt/test-utils": "^4.3.3",
+    "@tanstack/vue-virtual": "^3.13.52",
+    "@types/node": "latest",
+    "@types/sortablejs": "^1.15.9",
+    "changelogen": "^0.6.2",
+    "eslint": "^10.12.0",
+    "happy-dom": "^21.0.4",
+    "nuxt": "^4.6.4",
+    "playwright-core": "^1.65.1",
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.3",
+    "vue": "^3.5.46",
+    "vue-tsc": "^3.3.12"
+  }
+}
