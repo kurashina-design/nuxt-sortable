@@ -141,4 +141,19 @@ describe('SortableJS adapter', () => {
     expect(emit.cancel).toHaveBeenCalledTimes(1)
     expect(instance.destroy).toHaveBeenCalledTimes(1)
   })
+
+  it('sets the custom drag image on a native drag start and chains a user setData', () => {
+    const container = createContainer()
+    const { Ctor, options } = createFakeSortable()
+    const userSetData = vi.fn()
+    const preview = document.createElement('div')
+    const applyDragPreview = vi.fn((set: (el: Element, x: number, y: number) => void) => set(preview, 3, 4))
+    createSortableJsInstance(Ctor, createContext(container, { applyDragPreview, engineOptions: { setData: userSetData } }).ctx)
+    const dataTransfer = { setData: vi.fn(), setDragImage: vi.fn() } as unknown as DataTransfer
+    const item = container.children[1] as HTMLElement
+    options().setData!(dataTransfer, item)
+    expect(dataTransfer.setData).toHaveBeenCalledWith('Text', 'b')
+    expect(dataTransfer.setDragImage).toHaveBeenCalledWith(preview, 3, 4)
+    expect(userSetData).toHaveBeenCalledWith(dataTransfer, item)
+  })
 })

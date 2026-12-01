@@ -28,6 +28,8 @@ export interface EngineCapabilities {
   activationTouchOnly: boolean
   animation: boolean
   keyboard: boolean
+  /** Can replace the image that follows the pointer during a drag (`ctx.applyDragPreview`). */
+  preview: boolean
   /** Works when only part of the list is rendered (virtual scrolling). */
   virtualization: boolean
 }
@@ -72,6 +74,11 @@ export interface EngineContext {
   /** Whether the item at `index` may be dragged. */
   canDrag: (index: number) => boolean
   options: ResolvedEngineOptions
+  /**
+   * Replaces the drag image with the user's preview, if there is one. Call it while the drag starts,
+   * with the engine's `DataTransfer.setDragImage`. Does nothing without a preview.
+   */
+  applyDragPreview?: (setDragImage: (element: Element, x: number, y: number) => void) => void
   /** Raw, engine-specific options from the user. */
   engineOptions?: Record<string, unknown>
   emit: EngineEmit

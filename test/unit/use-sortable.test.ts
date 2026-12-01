@@ -21,6 +21,7 @@ function createFakeAdapter() {
       activationTouchOnly: true,
       animation: true,
       keyboard: false,
+      preview: true,
       virtualization: true,
     },
     mount: vi.fn(async (ctx: EngineContext) => {

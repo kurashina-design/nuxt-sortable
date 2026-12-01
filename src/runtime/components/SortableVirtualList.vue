@@ -6,6 +6,7 @@ import type { Range, Virtualizer } from '@tanstack/vue-virtual'
 import type {
   SortableListEmits,
   SortableListExposed,
+  SortableListPreviewSlotProps,
   SortableListSlotProps,
   SortableVirtualListProps,
 } from '../core/types'
@@ -28,8 +29,10 @@ const props = withDefaults(defineProps<SortableVirtualListProps<T>>(), {
   gap: 0,
 })
 const emit = defineEmits<SortableListEmits<T>>()
-defineSlots<{
+const slots = defineSlots<{
   default: (props: SortableListSlotProps<T>) => unknown
+  /** Replaces the image that follows the pointer while dragging. */
+  preview?: (props: SortableListPreviewSlotProps<T>) => unknown
   /** Drop indicator drawn on the edge of the hovered item. */
   indicator?: (props: { edge: 'before' | 'after' }) => unknown
 }>()
@@ -48,6 +51,21 @@ const grid = computed(() => columns.value > 1)
 const rowOf = (index: number) => (grid.value ? Math.floor(index / columns.value) : index)
 // Read once: the virtualizer for the window and the one for an element cannot be swapped later.
 const windowScroll = props.scrollTarget === 'window'
+
+// The `#preview` slot replaces the image that follows the pointer while dragging. It is rendered off screen
+// for the pressed item, so it is ready when the drag starts, and has the item's width.
+const previewIndex = ref<number | null>(null)
+const previewWidth = ref(0)
+const previewEl = useTemplateRef<HTMLElement>('preview')
+const previewItem = computed(() => (previewIndex.value === null ? undefined : model.value[previewIndex.value]))
+const previewStyle = computed(() => ({
+  position: 'fixed' as const,
+  top: '-10000px',
+  left: '-10000px',
+  width: `${previewWidth.value}px`,
+  pointerEvents: 'none' as const,
+  zIndex: 2147483647,
+}))
 
 const useVirtualSortable = createVirtualSortable({
   indexAttribute: INDEX_ATTRIBUTE,
@@ -75,6 +93,13 @@ const { isDragging, activeIndex, overIndex, indicator, move: moveItem } = useVir
 }, {
   reveal: index => reveal(index),
   columns: () => columns.value,
+  preview: slots.preview ? () => previewEl.value : undefined,
+  onPress: slots.preview
+    ? (index, rect) => {
+        previewIndex.value = index
+        previewWidth.value = rect.width
+      }
+    : undefined,
 })
 
 // The item that holds keyboard focus stays rendered, so scrolling never drops the focus.
@@ -360,5 +385,23 @@ defineExpose<SortableListExposed & { scrollToIndex: (index: number) => void }>({
         </template>
       </component>
     </component>
+    <Teleport
+      v-if="mounted && $slots.preview"
+      to="body"
+    >
+      <div
+        ref="preview"
+        class="nuxt-sortable-preview"
+        aria-hidden="true"
+        :style="previewStyle"
+      >
+        <slot
+          v-if="previewItem !== undefined"
+          name="preview"
+          :item="previewItem"
+          :index="previewIndex!"
+        />
+      </div>
+    </Teleport>
   </div>
 </template>

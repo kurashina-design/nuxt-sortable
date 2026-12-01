@@ -87,6 +87,10 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
         dragHandle: handle ?? undefined,
         canDrag: () => canDragItem(el, handle),
         getInitialData: () => ({ [INSTANCE]: instanceId, [INDEX]: ctx.getIndex(el) }),
+        onGenerateDragPreview: ({ nativeSetDragImage }) => {
+          if (nativeSetDragImage)
+            ctx.applyDragPreview?.((element, x, y) => nativeSetDragImage(element, x, y))
+        },
       }),
       api.dropTargetForElements({
         element: el,
@@ -230,6 +234,7 @@ export const pragmaticAdapter: EngineAdapter = {
     activationTouchOnly: false,
     animation: false,
     keyboard: false,
+    preview: true,
     virtualization: true,
   },
   async mount(ctx) {

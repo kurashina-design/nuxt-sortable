@@ -12,7 +12,7 @@ import type { EngineAdapter, EngineContext, EngineInstance, ResolvedEngineOption
 type SortableOptions = Sortable.Options
 
 /** Callbacks the adapter relies on. User `engineOptions` with these names are chained, never replace them. */
-const RESERVED_CALLBACKS = ['onStart', 'onEnd', 'onChange'] as const
+const RESERVED_CALLBACKS = ['onStart', 'onEnd', 'onChange', 'setData'] as const
 
 export function toSortableOptions(options: ResolvedEngineOptions): SortableOptions {
   const a = options.activation
@@ -68,6 +68,13 @@ export function createSortableJsInstance(SortableCtor: typeof Sortable, ctx: Eng
   const own: SortableOptions = {
     ...toSortableOptions(ctx.options),
     filter: (evt, item) => isIgnored(evt, item),
+    // Called on native drag start only (not in SortableJS's fallback mode, used for touch).
+    setData(dataTransfer, dragEl) {
+      // SortableJS's default.
+      dataTransfer.setData('Text', dragEl.textContent ?? '')
+      ctx.applyDragPreview?.((element, x, y) => dataTransfer.setDragImage(element, x, y))
+      ;(user.setData as SortableOptions['setData'])?.(dataTransfer, dragEl)
+    },
     onStart(evt) {
       dragged = evt.item
       originalNext = evt.item.nextSibling
@@ -123,6 +130,8 @@ export const sortableJsAdapter: EngineAdapter = {
     activationDistance: false,
     activationTouchOnly: true,
     animation: true,
+    // Native drags only: SortableJS draws its own copy of the item on touch screens.
+    preview: true,
     keyboard: false,
     virtualization: false,
   },

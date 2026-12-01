@@ -209,4 +209,15 @@ describe('Pragmatic adapter', () => {
     expect(fake.dropTargets.size).toBe(0)
     expect(fake.monitors.size).toBe(0)
   })
+
+  it('sets the custom drag image when the engine generates the preview', () => {
+    const fake = createFakePragmatic()
+    const container = createVirtualContainer()
+    const preview = document.createElement('div')
+    const applyDragPreview = vi.fn((set: (el: Element, x: number, y: number) => void) => set(preview, 1, 2))
+    createPragmaticInstance(fake.api, createContext(container, {}, { applyDragPreview }).ctx)
+    const nativeSetDragImage = vi.fn()
+    fake.draggableOf(row(container, 10))!.onGenerateDragPreview!({ nativeSetDragImage })
+    expect(nativeSetDragImage).toHaveBeenCalledWith(preview, 1, 2)
+  })
 })

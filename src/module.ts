@@ -10,6 +10,7 @@ export type {
   SortableEndEvent,
   SortableListEmits,
   SortableListExposed,
+  SortableListPreviewSlotProps,
   SortableListProps,
   SortableListSlotProps,
   SortableReorderEvent,

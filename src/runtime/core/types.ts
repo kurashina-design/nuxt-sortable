@@ -201,5 +201,11 @@ export interface SortableListSlotProps<T> {
   isDragging: boolean
 }
 
+/** Props of the `#preview` slot: the item being dragged. */
+export interface SortableListPreviewSlotProps<T> {
+  item: T
+  index: number
+}
+
 /** Instance API exposed by both components (via template ref). */
 export type SortableListExposed = Pick<UseSortableReturn, 'isDragging' | 'activeIndex' | 'overIndex' | 'move'>

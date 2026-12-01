@@ -39,6 +39,10 @@ export interface UseSortableInternalOptions {
   reveal?: (index: number) => void
   /** Number of columns of a grid: the arrow keys across the reorder axis move by this many items. */
   columns?: () => number
+  /** The rendered drag preview (the `#preview` slot), for engines that can use a custom drag image. */
+  preview?: () => HTMLElement | null | undefined
+  /** An item was pressed: a drag may start. `rect` is the item element's box. */
+  onPress?: (index: number, rect: DOMRect) => void
 }
 
 /** Internal return value. Components use `indicator`; the public composable hides it. */
@@ -104,6 +108,7 @@ export function createUseSortable(config: CreateUseSortableConfig) {
     // Keyboard sorting state: the picked-up item, where it started, and the order to restore on cancel.
     let held: { item: T, from: number, index: number, original: T[] } | null = null
     let removeKeyboard: (() => void) | undefined
+    let removePress: (() => void) | undefined
 
     function itemAt(el: HTMLElement, index: number): HTMLElement | undefined {
       return getItems(el).find(item => getIndex(el, item) === index)
@@ -209,6 +214,47 @@ export function createUseSortable(config: CreateUseSortableConfig) {
       options.onEnd?.({ item, oldIndex: from, newIndex, canceled })
     }
 
+    // Where the pointer pressed the item, relative to the item: the drag preview is held at the same point.
+    let pressOffset = { x: 0, y: 0 }
+
+    function attachPress(el: HTMLElement) {
+      const listener = (event: PointerEvent) => {
+        if (!(event.target instanceof Element))
+          return
+        let node: Element | null = event.target
+        while (node && node.parentElement !== el)
+          node = node.parentElement
+        if (!(node instanceof HTMLElement))
+          return
+        const index = getIndex(el, node)
+        if (index === -1)
+          return
+        const rect = node.getBoundingClientRect()
+        pressOffset = { x: event.clientX - rect.left, y: event.clientY - rect.top }
+        internal.onPress?.(index, rect)
+      }
+      el.addEventListener('pointerdown', listener, true)
+      return () => el.removeEventListener('pointerdown', listener, true)
+    }
+
+    function applyDragPreview(setDragImage: (element: Element, x: number, y: number) => void) {
+      const preview = internal.preview?.()
+      if (!preview)
+        return
+      // Some browsers only take a snapshot of an element inside the viewport. Show it for this frame only:
+      // it is moved back before the next paint, so it is never seen.
+      const style = preview.style.cssText
+      preview.style.top = '0px'
+      preview.style.left = '0px'
+      const rect = preview.getBoundingClientRect()
+      const x = Math.min(Math.max(pressOffset.x, 0), rect.width)
+      const y = Math.min(Math.max(pressOffset.y, 0), rect.height)
+      setDragImage(preview, x, y)
+      requestAnimationFrame(() => {
+        preview.style.cssText = style
+      })
+    }
+
     function attachKeyboard(el: HTMLElement) {
       const listener = (event: KeyboardEvent) => onKeydown(el, event)
       el.addEventListener('keydown', listener)
@@ -250,6 +296,8 @@ export function createUseSortable(config: CreateUseSortableConfig) {
       // Keyboard sorting needs no engine: it only moves items in the array.
       if (options.keyboard)
         removeKeyboard = attachKeyboard(el)
+      if (internal.onPress)
+        removePress = attachPress(el)
 
       if (config.dev) {
         // Only warn about options passed to this call: global defaults are meant to apply where supported.
@@ -277,6 +325,7 @@ export function createUseSortable(config: CreateUseSortableConfig) {
           return options.canDrag ? options.canDrag({ item, index }) : true
         },
         options: resolved,
+        applyDragPreview: internal.preview ? applyDragPreview : undefined,
         engineOptions: options.engineOptions,
         emit: {
           start(index) {
@@ -328,6 +377,8 @@ export function createUseSortable(config: CreateUseSortableConfig) {
       finishKeyboard(false)
       removeKeyboard?.()
       removeKeyboard = undefined
+      removePress?.()
+      removePress = undefined
       generation++
       instance?.destroy()
       instance = undefined

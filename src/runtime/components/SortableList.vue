@@ -1,6 +1,12 @@
 <script setup lang="ts" generic="T">
-import { computed, useTemplateRef } from 'vue'
-import type { SortableListEmits, SortableListExposed, SortableListProps, SortableListSlotProps } from '../core/types'
+import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import type {
+  SortableListEmits,
+  SortableListExposed,
+  SortableListPreviewSlotProps,
+  SortableListProps,
+  SortableListSlotProps,
+} from '../core/types'
 import { defaultAnnouncements } from '../core/keyboard'
 import { useSortableJs } from '../internal/engines'
 
@@ -13,14 +19,36 @@ const props = withDefaults(defineProps<SortableListProps<T>>(), {
   animation: undefined,
 })
 const emit = defineEmits<SortableListEmits<T>>()
-defineSlots<{
+const slots = defineSlots<{
   default: (props: SortableListSlotProps<T>) => unknown
+  /** Replaces the image that follows the pointer while dragging. Best-effort: not used on touch screens. */
+  preview?: (props: SortableListPreviewSlotProps<T>) => unknown
   /** Accepted for API parity with `<SortableVirtualList>`. Unused: this engine moves items live. */
   indicator?: (props: { edge: 'before' | 'after' }) => unknown
 }>()
 const model = defineModel<T[]>({ required: true })
 
 const container = useTemplateRef<HTMLElement>('container')
+
+// The `#preview` slot replaces the image that follows the pointer while dragging. It is rendered off screen
+// for the pressed item, so it is ready when the drag starts, and has the item's width.
+const previewIndex = ref<number | null>(null)
+const previewWidth = ref(0)
+const previewEl = useTemplateRef<HTMLElement>('preview')
+const previewItem = computed(() => (previewIndex.value === null ? undefined : model.value[previewIndex.value]))
+// The teleported preview is client-only, so it is rendered after mount (hydration stays consistent).
+const mounted = ref(false)
+onMounted(() => {
+  mounted.value = true
+})
+const previewStyle = computed(() => ({
+  position: 'fixed' as const,
+  top: '-10000px',
+  left: '-10000px',
+  width: `${previewWidth.value}px`,
+  pointerEvents: 'none' as const,
+  zIndex: 2147483647,
+}))
 
 const { isDragging, activeIndex, overIndex, move } = useSortableJs(container, model, {
   handle: props.handle,
@@ -37,6 +65,14 @@ const { isDragging, activeIndex, overIndex, move } = useSortableJs(container, mo
   onStart: e => emit('start', e),
   onReorder: e => emit('reorder', e),
   onEnd: e => emit('end', e),
+}, {
+  preview: slots.preview ? () => previewEl.value : undefined,
+  onPress: slots.preview
+    ? (index, rect) => {
+        previewIndex.value = index
+        previewWidth.value = rect.width
+      }
+    : undefined,
 })
 
 // With keyboard sorting, each item is focusable and describes how to sort (a handle is focusable on its own).
@@ -69,5 +105,24 @@ defineExpose<SortableListExposed>({ isDragging, activeIndex, overIndex, move })
         :is-dragging="isDragging"
       />
     </component>
+    <!-- Comment anchors only: the list keeps element children for items alone. -->
+    <Teleport
+      v-if="mounted && $slots.preview"
+      to="body"
+    >
+      <div
+        ref="preview"
+        class="nuxt-sortable-preview"
+        aria-hidden="true"
+        :style="previewStyle"
+      >
+        <slot
+          v-if="previewItem !== undefined"
+          name="preview"
+          :item="previewItem"
+          :index="previewIndex!"
+        />
+      </div>
+    </Teleport>
   </component>
 </template>

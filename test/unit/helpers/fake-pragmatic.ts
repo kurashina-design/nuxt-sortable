@@ -8,6 +8,7 @@ interface DraggableEntry {
   dragHandle?: Element
   canDrag?: (args: unknown) => boolean
   getInitialData?: (args: unknown) => Data
+  onGenerateDragPreview?: (args: { nativeSetDragImage: ((el: Element, x: number, y: number) => void) | null }) => void
 }
 
 interface DropTargetEntry {

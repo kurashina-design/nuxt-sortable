@@ -354,4 +354,47 @@ describe('browser', async () => {
     expect(await page.evaluate(() => document.activeElement?.getAttribute('data-index'))).toBe('5')
     expect(problems).toEqual([])
   })
+
+  /** Records what the engines pass to the browser's setDragImage. */
+  async function recordDragImages(page: Page) {
+    await page.evaluate(() => {
+      const calls: unknown[] = []
+      ;(window as unknown as { dragImages: unknown[] }).dragImages = calls
+      const original = DataTransfer.prototype.setDragImage
+      DataTransfer.prototype.setDragImage = function (element, x, y) {
+        const rect = element.getBoundingClientRect()
+        calls.push({ className: element.className, text: element.textContent?.trim(), x, y, top: rect.top, width: rect.width })
+        return original.call(this, element, x, y)
+      }
+    })
+    return () => page.evaluate(() => (window as unknown as { dragImages: unknown[] }).dragImages)
+  }
+
+  it('<SortableList #preview> uses the slot as the drag image', async () => {
+    const { page, problems } = await open('/preview')
+    const images = await recordDragImages(page)
+    const rows = page.getByTestId('preview-list').locator('.nuxt-sortable-item')
+    const listWidth = (await rows.nth(1).boundingBox())!.width
+    await drag(page, rows.nth(1), rows.nth(3), 'after')
+    expect(await text(page, 'preview-list-state')).toBe('a,c,d,b')
+    const [image] = await images() as { className: string, text: string, y: number, top: number, width: number }[]
+    // Shown in the viewport while the browser takes the snapshot, held where the item was pressed (clamped).
+    expect(image).toMatchObject({ className: 'nuxt-sortable-preview', text: 'Moving b from 1', top: 0, y: 20 })
+    expect(Math.round(image!.width)).toBe(Math.round(listWidth))
+    // Back off screen afterwards.
+    const top = await page.locator('.nuxt-sortable-preview').first().evaluate(el => el.getBoundingClientRect().top)
+    expect(top).toBeLessThan(-1000)
+    expect(problems).toEqual([])
+  })
+
+  it('<SortableVirtualList #preview> uses the slot as the drag image', async () => {
+    const { page, problems } = await open('/preview')
+    const images = await recordDragImages(page)
+    const list = page.getByTestId('preview-virtual')
+    await drag(page, list.locator('[data-index="0"]'), list.locator('[data-index="2"]'), 'after')
+    expect(await text(page, 'preview-virtual-state')).toBe('1,2,0,3')
+    const [image] = await images() as { className: string, text: string }[]
+    expect(image).toMatchObject({ className: 'nuxt-sortable-preview', text: 'Moving row-0' })
+    expect(problems).toEqual([])
+  })
 })
