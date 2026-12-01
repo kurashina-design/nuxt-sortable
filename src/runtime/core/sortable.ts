@@ -11,6 +11,9 @@ import {
 } from 'vue'
 import type { Ref } from 'vue'
 import type { DropIndicatorHint, EngineAdapter, EngineInstance } from './engine'
+import { announce } from './announce'
+import { captureFocus } from './focus'
+import { announcementText, keyboardAction } from './keyboard'
 import { isIndex, moveItem } from './list'
 import { resolveOptions, unsupportedOptions } from './options'
 import type { SortableDefaults, SortableTarget, UseSortableOptions, UseSortableReturn } from './types'
@@ -30,6 +33,12 @@ export interface CreateUseSortableConfig {
   getScrollElement?: () => HTMLElement | null | undefined
 }
 
+/** Internal hooks for the components. Not part of the public API. */
+export interface UseSortableInternalOptions {
+  /** Brings the item at `index` into view after a keyboard move (virtual lists scroll to it). */
+  reveal?: (index: number) => void
+}
+
 /** Internal return value. Components use `indicator`; the public composable hides it. */
 export interface UseSortableInternalReturn extends UseSortableReturn {
   indicator: Readonly<Ref<DropIndicatorHint | null>>
@@ -46,6 +55,7 @@ export function createUseSortable(config: CreateUseSortableConfig) {
     target: SortableTarget,
     list: Ref<T[]>,
     options: UseSortableOptions<T> = {},
+    internal: UseSortableInternalOptions = {},
   ): UseSortableInternalReturn {
     const defaults = config.getDefaults?.()
     const isDragging = ref(false)
@@ -89,6 +99,120 @@ export function createUseSortable(config: CreateUseSortableConfig) {
       return getItems(el).indexOf(item)
     }
 
+    // Keyboard sorting state: the picked-up item, where it started, and the order to restore on cancel.
+    let held: { item: T, from: number, index: number, original: T[] } | null = null
+    let removeKeyboard: (() => void) | undefined
+
+    function itemAt(el: HTMLElement, index: number): HTMLElement | undefined {
+      return getItems(el).find(item => getIndex(el, item) === index)
+    }
+
+    /** The item whose element (or handle) is the event target, or `null`. */
+    function focusedItem(el: HTMLElement, target: EventTarget | null): { element: HTMLElement, index: number } | null {
+      if (!(target instanceof HTMLElement))
+        return null
+      let node: HTMLElement | null = target
+      while (node && node.parentElement !== el)
+        node = node.parentElement
+      if (!node)
+        return null
+      const index = getIndex(el, node)
+      if (index === -1)
+        return null
+      const handle = resolve().handle
+      const onHandle = !!handle && target.matches(handle)
+      return target === node || onHandle ? { element: node, index } : null
+    }
+
+    function speak(kind: 'pickUp' | 'move' | 'drop' | 'cancel', index: number) {
+      if (!held)
+        return
+      announce(announcementText(options.announcements, kind, {
+        item: held.item,
+        index,
+        oldIndex: held.from,
+        count: list.value.length,
+      }))
+    }
+
+    /** Moves the held item live, keeping the focus on it. */
+    function keyboardMove(el: HTMLElement, to: number, kind: 'move' | 'cancel' = 'move') {
+      if (!held)
+        return
+      const from = held.index
+      const restoreFocus = captureFocus(itemAt(el, from))
+      list.value = kind === 'cancel' ? held.original : moveItem(list.value, from, to)
+      held.index = to
+      activeIndex.value = to
+      overIndex.value = to
+      nextTick(() => {
+        internal.reveal?.(to)
+        restoreFocus?.(itemAt(el, to))
+      })
+    }
+
+    function onKeydown(el: HTMLElement, event: KeyboardEvent) {
+      const action = keyboardAction(event, held !== null, resolve().axis)
+      if (!action)
+        return
+      if (!held) {
+        const found = focusedItem(el, event.target)
+        if (!found || resolve().disabled || isDragging.value)
+          return
+        const item = list.value[found.index]
+        if (item === undefined || (options.canDrag && !options.canDrag({ item, index: found.index })))
+          return
+        event.preventDefault()
+        held = { item, from: found.index, index: found.index, original: list.value }
+        isDragging.value = true
+        activeIndex.value = found.index
+        overIndex.value = found.index
+        options.onStart?.({ item, index: found.index })
+        speak('pickUp', found.index)
+        return
+      }
+      if (action.type === 'move') {
+        event.preventDefault()
+        const to = Math.max(0, Math.min(action.to(held.index, list.value.length), list.value.length - 1))
+        if (to !== held.index)
+          keyboardMove(el, to)
+        speak('move', to)
+        return
+      }
+      if (action.type === 'cancel') {
+        event.preventDefault()
+        if (held.index !== held.from)
+          keyboardMove(el, held.from, 'cancel')
+        speak('cancel', held.from)
+        finishKeyboard(true)
+        return
+      }
+      if (action.type === 'pickUp')
+        return
+      if (action.preventDefault)
+        event.preventDefault()
+      speak('drop', held.index)
+      finishKeyboard(false)
+    }
+
+    function finishKeyboard(canceled: boolean) {
+      if (!held)
+        return
+      const { item, from, index } = held
+      held = null
+      reset()
+      const newIndex = canceled ? from : index
+      if (!canceled && from !== index)
+        options.onReorder?.({ item, oldIndex: from, newIndex })
+      options.onEnd?.({ item, oldIndex: from, newIndex, canceled })
+    }
+
+    function attachKeyboard(el: HTMLElement) {
+      const listener = (event: KeyboardEvent) => onKeydown(el, event)
+      el.addEventListener('keydown', listener)
+      return () => el.removeEventListener('keydown', listener)
+    }
+
     function reset() {
       isDragging.value = false
       activeIndex.value = null
@@ -121,6 +245,9 @@ export function createUseSortable(config: CreateUseSortableConfig) {
       container = el
       const id = ++generation
       const resolved = resolve()
+      // Keyboard sorting needs no engine: it only moves items in the array.
+      if (options.keyboard)
+        removeKeyboard = attachKeyboard(el)
 
       if (config.dev) {
         // Only warn about options passed to this call: global defaults are meant to apply where supported.
@@ -195,6 +322,10 @@ export function createUseSortable(config: CreateUseSortableConfig) {
     }
 
     function teardown() {
+      // A held item is dropped where it is (the array already has that order).
+      finishKeyboard(false)
+      removeKeyboard?.()
+      removeKeyboard = undefined
       generation++
       instance?.destroy()
       instance = undefined

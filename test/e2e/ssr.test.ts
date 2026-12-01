@@ -41,4 +41,9 @@ describe('ssr', async () => {
     expect(html).toContain('height:40000px')
     expect(html).not.toMatch(/data-testid="window"[^>]*overflow/)
   })
+
+  it('server-renders focusable items with instructions when keyboard sorting is on', async () => {
+    const html = await $fetch<string>('/keyboard')
+    expect(html).toMatch(/class="nuxt-sortable-item"[^>]*tabindex="0"[^>]*aria-description="Press Space or Enter to pick up/)
+  })
 })

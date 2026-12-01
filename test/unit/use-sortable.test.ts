@@ -157,3 +157,108 @@ describe('useSortable (engine-agnostic core)', () => {
     expect(adapter.mount).not.toHaveBeenCalled()
   })
 })
+
+describe('keyboard sorting', () => {
+  function setup(options: UseSortableOptions<Item> = {}) {
+    const { adapter } = createFakeAdapter()
+    const mounted = mountList(adapter, { keyboard: true, ...options })
+    document.body.appendChild(mounted.root)
+    const item = (index: number) => mounted.root.querySelectorAll('li')[index] as HTMLElement
+    const press = async (target: HTMLElement, key: string) => {
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+      await nextTick()
+      await nextTick()
+    }
+    const spoken = () => document.querySelector('.nuxt-sortable-live-region')?.textContent?.trim()
+    return { ...mounted, item, press, spoken }
+  }
+
+  it('picks up with Space, moves with the arrow keys, and drops with Enter', async () => {
+    const onStart = vi.fn()
+    const onReorder = vi.fn()
+    const onEnd = vi.fn()
+    const { list, root, item, press, spoken, api } = setup({ onStart, onReorder, onEnd })
+    await flush()
+
+    await press(item(0), ' ')
+    expect(api().isDragging.value).toBe(true)
+    expect(onStart).toHaveBeenCalledWith({ item: { id: 1 }, index: 0 })
+    expect(spoken()).toBe('Picked up the item at position 1 of 3.')
+
+    await press(item(0), 'ArrowDown')
+    expect(ids(list)).toEqual([2, 1, 3])
+    expect(api().activeIndex.value).toBe(1)
+    expect(spoken()).toBe('Moved to position 2 of 3.')
+    await press(item(1), 'ArrowDown')
+    expect(ids(list)).toEqual([2, 3, 1])
+    expect(domIds(root)).toEqual([2, 3, 1])
+    // The live moves do not emit reorder: it is emitted once, on drop.
+    expect(onReorder).not.toHaveBeenCalled()
+
+    await press(item(2), 'Enter')
+    expect(api().isDragging.value).toBe(false)
+    expect(onReorder).toHaveBeenCalledTimes(1)
+    expect(onReorder).toHaveBeenCalledWith({ item: { id: 1 }, oldIndex: 0, newIndex: 2 })
+    expect(onEnd).toHaveBeenCalledWith({ item: { id: 1 }, oldIndex: 0, newIndex: 2, canceled: false })
+    expect(spoken()).toBe('Dropped at position 3 of 3, from position 1.')
+  })
+
+  it('restores the original order on Escape', async () => {
+    const onReorder = vi.fn()
+    const onEnd = vi.fn()
+    const { list, item, press, spoken } = setup({ onReorder, onEnd })
+    await flush()
+    const original = list.value
+    await press(item(2), 'Enter')
+    await press(item(2), 'Home')
+    expect(ids(list)).toEqual([3, 1, 2])
+    await press(item(0), 'Escape')
+    expect(list.value).toBe(original)
+    expect(onReorder).not.toHaveBeenCalled()
+    expect(onEnd).toHaveBeenCalledWith({ item: { id: 3 }, oldIndex: 2, newIndex: 2, canceled: true })
+    expect(spoken()).toBe('Cancelled. The item returned to position 3 of 3.')
+  })
+
+  it('keeps the focus on the moved item', async () => {
+    const { item, press } = setup()
+    await flush()
+    item(0).tabIndex = 0
+    item(0).focus()
+    await press(item(0), ' ')
+    await press(item(0), 'End')
+    expect(document.activeElement).toBe(item(2))
+    expect(document.activeElement?.textContent).toBe('1')
+  })
+
+  it('ignores keys from elements inside an item, items that cannot be dragged, and a disabled list', async () => {
+    const onStart = vi.fn()
+    const disabled = ref(false)
+    const { item, press } = setup({ onStart, canDrag: ({ index }) => index !== 1, disabled })
+    await flush()
+    const button = document.createElement('button')
+    item(0).appendChild(button)
+    await press(button, ' ')
+    await press(item(1), ' ')
+    disabled.value = true
+    await press(item(0), ' ')
+    expect(onStart).not.toHaveBeenCalled()
+  })
+
+  it('is off unless enabled', async () => {
+    const { adapter } = createFakeAdapter()
+    const onStart = vi.fn()
+    const { root } = mountList(adapter, { onStart })
+    await flush()
+    root.querySelector('li')!.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
+    expect(onStart).not.toHaveBeenCalled()
+  })
+
+  it('uses custom announcements', async () => {
+    const { item, press, spoken } = setup({
+      announcements: { pickUp: ({ item, count }) => `${item.id} を持ち上げました（全 ${count} 件）` },
+    })
+    await flush()
+    await press(item(1), ' ')
+    expect(spoken()).toBe('2 を持ち上げました（全 3 件）')
+  })
+})

@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="T">
-import { useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import type { SortableListEmits, SortableListExposed, SortableListProps, SortableListSlotProps } from '../core/types'
+import { defaultAnnouncements } from '../core/keyboard'
 import { useSortableJs } from '../internal/engines'
 
 const props = withDefaults(defineProps<SortableListProps<T>>(), {
@@ -31,10 +32,17 @@ const { isDragging, activeIndex, overIndex, move } = useSortableJs(container, mo
   activation: props.activation,
   animation: props.animation,
   engineOptions: props.engineOptions,
+  keyboard: props.keyboard,
+  announcements: props.announcements,
   onStart: e => emit('start', e),
   onReorder: e => emit('reorder', e),
   onEnd: e => emit('end', e),
 })
+
+// With keyboard sorting, each item is focusable and describes how to sort (a handle is focusable on its own).
+const itemA11y = computed(() => (props.keyboard && !props.handle
+  ? { 'tabindex': 0, 'aria-description': props.announcements?.instructions ?? defaultAnnouncements.instructions }
+  : {}))
 
 defineExpose<SortableListExposed>({ isDragging, activeIndex, overIndex, move })
 </script>
@@ -51,6 +59,7 @@ defineExpose<SortableListExposed>({ isDragging, activeIndex, overIndex, move })
       v-for="(item, index) in model"
       :key="(getKey(item) as string | number)"
       class="nuxt-sortable-item"
+      v-bind="itemA11y"
       :data-active="index === activeIndex || undefined"
     >
       <slot

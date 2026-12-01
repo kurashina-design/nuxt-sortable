@@ -3,6 +3,8 @@ import type { SortableDefaults } from './runtime/core/types'
 
 export type {
   SortableActivation,
+  SortableAnnouncementEvent,
+  SortableAnnouncements,
   SortableAxis,
   SortableDefaults,
   SortableEndEvent,

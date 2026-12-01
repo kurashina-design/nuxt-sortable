@@ -10,6 +10,7 @@ import type {
   SortableVirtualListProps,
 } from '../core/types'
 import { captureFocus } from '../core/focus'
+import { defaultAnnouncements } from '../core/keyboard'
 import { isIndex } from '../core/list'
 import { createVirtualSortable } from '../internal/engines-virtual'
 
@@ -57,9 +58,13 @@ const { isDragging, activeIndex, overIndex, indicator, move: moveItem } = useVir
   activation: props.activation,
   animation: props.animation,
   engineOptions: props.engineOptions,
+  keyboard: props.keyboard,
+  announcements: props.announcements,
   onStart: e => emit('start', e),
   onReorder: e => emit('reorder', e),
   onEnd: e => emit('end', e),
+}, {
+  reveal: index => reveal(index),
 })
 
 // The item that holds keyboard focus stays rendered, so scrolling never drops the focus.
@@ -199,6 +204,11 @@ function measure(el: unknown) {
   virtualizer.value.measureElement(el instanceof Element ? el : null)
 }
 
+// With keyboard sorting, each item is focusable and describes how to sort (a handle is focusable on its own).
+const itemA11y = computed(() => (props.keyboard && !props.handle
+  ? { 'tabindex': 0, 'aria-description': props.announcements?.instructions ?? defaultAnnouncements.instructions }
+  : {}))
+
 defineExpose<SortableListExposed & { scrollToIndex: (index: number) => void }>({
   isDragging,
   activeIndex,
@@ -229,6 +239,7 @@ defineExpose<SortableListExposed & { scrollToIndex: (index: number) => void }>({
         :key="row.key"
         :ref="measure"
         class="nuxt-sortable-item"
+        v-bind="itemA11y"
         :data-index="row.index"
         :data-active="row.index === activeIndex || undefined"
         :style="itemStyle(row.start)"

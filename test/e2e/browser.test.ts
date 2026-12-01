@@ -253,4 +253,63 @@ describe('browser', async () => {
     expect(scrolled).toBeGreaterThan(100)
     expect(problems).toEqual([])
   })
+
+  const focusedText = (page: Page) => page.evaluate(() => document.activeElement?.textContent?.trim())
+
+  it('<SortableList keyboard> sorts with Space, the arrow keys and Enter, keeping the focus', async () => {
+    const { page, problems } = await open('/keyboard')
+    const list = page.getByTestId('kb-list')
+    await page.keyboard.press('Tab')
+    expect(await focusedText(page)).toBe('a')
+    expect(await list.locator('.nuxt-sortable-item').first().getAttribute('aria-description')).toContain('Space or Enter')
+    await page.keyboard.press('Space')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    expect(await text(page, 'kb-list-state')).toBe('b,c,a,d')
+    expect(await focusedText(page)).toBe('a')
+    await page.keyboard.press('Enter')
+    expect(await text(page, 'kb-list-state')).toBe('b,c,a,d')
+    expect(await page.locator('.nuxt-sortable-live-region').textContent()).toContain('Dropped at position 3 of 4')
+
+    // Escape restores the order.
+    await page.keyboard.press('Space')
+    await page.keyboard.press('Home')
+    expect(await text(page, 'kb-list-state')).toBe('a,b,c,d')
+    await page.keyboard.press('Escape')
+    expect(await text(page, 'kb-list-state')).toBe('b,c,a,d')
+    expect(await focusedText(page)).toBe('a')
+    expect(problems).toEqual([])
+  })
+
+  it('<SortableVirtualList keyboard> moves to the end, scrolling and keeping the focus', async () => {
+    const { page, problems } = await open('/keyboard')
+    const list = page.getByTestId('kb-virtual')
+    await list.locator('[data-index="0"]').focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    expect(await text(page, 'kb-virtual-state')).toBe('row-0')
+    await expect.poll(() => list.evaluate(el => el.scrollTop)).toBeGreaterThan(1000)
+    expect(await focusedText(page)).toBe('row-0')
+    expect(problems).toEqual([])
+  })
+
+  it('<SortableVirtualList scroll-target="window" keyboard> shows the moved item, not the bottom of the page', async () => {
+    const { page, problems } = await open('/window')
+    const list = page.getByTestId('window')
+    await list.locator('[data-index="0"]').focus()
+    await page.keyboard.press('Space')
+    await page.keyboard.press('End')
+    await page.keyboard.press('Space')
+    await page.waitForTimeout(300)
+    const focused = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement
+      const rect = el.getBoundingClientRect()
+      return { index: el.dataset.index, text: el.textContent?.trim(), top: rect.top, bottom: rect.bottom, viewport: window.innerHeight }
+    })
+    expect(focused).toMatchObject({ index: '999', text: 'row-0' })
+    expect(focused.top).toBeGreaterThanOrEqual(0)
+    expect(focused.bottom).toBeLessThanOrEqual(focused.viewport + 1)
+    expect(problems).toEqual([])
+  })
 })

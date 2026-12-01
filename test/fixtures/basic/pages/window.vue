@@ -12,6 +12,7 @@ const rows = ref(Array.from({ length: 1000 }, (_, i) => ({ id: i, label: `row-${
       :get-key="row => row.id"
       :estimate-size="40"
       scroll-target="window"
+      keyboard
       data-testid="window"
     >
       <template #default="{ item }">

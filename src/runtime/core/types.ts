@@ -59,6 +59,30 @@ export interface SortableEndEvent<T> extends SortableReorderEvent<T> {
   canceled: boolean
 }
 
+/** Passed to the announcement functions. Indices are 0-based. */
+export interface SortableAnnouncementEvent<T> {
+  item: T
+  /** Current position of the item. */
+  index: number
+  /** Position of the item when it was picked up. */
+  oldIndex: number
+  /** Number of items in the list. */
+  count: number
+}
+
+/**
+ * Texts for keyboard sorting, read by screen readers. Override them to translate.
+ * Each function returns the message spoken after that step.
+ */
+export interface SortableAnnouncements<T> {
+  /** How to sort with the keyboard. Set as the description of each focusable item (components only). */
+  instructions?: string
+  pickUp?: (event: SortableAnnouncementEvent<T>) => string
+  move?: (event: SortableAnnouncementEvent<T>) => string
+  drop?: (event: SortableAnnouncementEvent<T>) => string
+  cancel?: (event: SortableAnnouncementEvent<T>) => string
+}
+
 export interface UseSortableOptions<T> extends SortableDefaults {
   /** Return `false` to prevent the item from being dragged. */
   canDrag?: (ctx: { item: T, index: number }) => boolean
@@ -71,6 +95,16 @@ export interface UseSortableOptions<T> extends SortableDefaults {
   getKey?: (item: T) => PropertyKey
   /** Start automatically after mount. Default: `true`. */
   immediate?: boolean
+  /**
+   * Sort with the keyboard: Space or Enter picks up the focused item, the arrow keys (and Home / End) move it,
+   * Space or Enter drops it, and Escape cancels. Works with every engine. Default: `false`.
+   *
+   * Keys are handled when the item element itself (or its `handle`) has focus, so controls inside items
+   * keep working. With `useSortable`, make the items (or handles) focusable yourself, e.g. `tabindex="0"`.
+   */
+  keyboard?: boolean
+  /** Screen reader texts for keyboard sorting. Default: English. */
+  announcements?: SortableAnnouncements<T>
   onStart?: (event: SortableStartEvent<T>) => void
   /** Called after the list was reordered (by a drag or by `move()`). */
   onReorder?: (event: SortableReorderEvent<T>) => void
@@ -118,6 +152,13 @@ export interface SortableListProps<T> {
   axis?: SortableAxis
   activation?: SortableActivation
   animation?: number | false
+  /**
+   * Sort with the keyboard (see `UseSortableOptions.keyboard`). Each item becomes focusable,
+   * unless `handle` is set: then make the handle focusable (e.g. a `<button>`). Default: `false`.
+   */
+  keyboard?: boolean
+  /** Screen reader texts for keyboard sorting. Default: English. */
+  announcements?: SortableAnnouncements<T>
   /** Engine-specific, no compatibility guarantee. */
   engineOptions?: Record<string, unknown>
 }
