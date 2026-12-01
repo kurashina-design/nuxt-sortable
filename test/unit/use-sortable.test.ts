@@ -23,6 +23,7 @@ function createFakeAdapter() {
       keyboard: false,
       preview: true,
       virtualization: true,
+      transfer: true,
     },
     mount: vi.fn(async (ctx: EngineContext) => {
       contexts.push(ctx)
@@ -261,6 +262,165 @@ describe('keyboard sorting', () => {
     await flush()
     await press(item(1), ' ')
     expect(spoken()).toBe('2 を持ち上げました（全 3 件）')
+  })
+})
+
+/** The contexts of the lists `.a` and `.b` (the inner list mounts first). */
+function byList(contexts: EngineContext[]): [EngineContext, EngineContext] {
+  const find = (name: string) => contexts.find(c => c.container.classList.contains(name))!
+  return [find('a'), find('b')]
+}
+
+/** Two lists in one component, each with its own options. */
+function mountTwoLists(adapter: EngineAdapter, a: UseSortableOptions<Item>, b: UseSortableOptions<Item>) {
+  const useSortable = createUseSortable({ adapter })
+  const left = ref<Item[]>([{ id: 1 }, { id: 2 }, { id: 3 }])
+  const right = ref<Item[]>([{ id: 10 }, { id: 20 }])
+  const show = ref(true)
+  const Comp = defineComponent({
+    setup() {
+      const elA = ref<HTMLElement | null>(null)
+      const elB = ref<HTMLElement | null>(null)
+      useSortable(elA, left as Ref<Item[]>, a)
+      const Right = defineComponent({
+        setup() {
+          useSortable(elB, right as Ref<Item[]>, b)
+          return () => h('ul', { ref: elB, class: 'b' }, right.value.map(item => h('li', { key: item.id }, String(item.id))))
+        },
+      })
+      return () => h('div', [
+        h('ul', { ref: elA, class: 'a' }, left.value.map(item => h('li', { key: item.id }, String(item.id)))),
+        show.value ? h(Right) : null,
+      ])
+    },
+  })
+  const root = document.createElement('div')
+  createApp(Comp).mount(root)
+  return { left, right, root, show }
+}
+
+describe('useSortable: moving between lists', () => {
+  it('moves an item to another list of the group and reports it to both lists', async () => {
+    const { adapter, contexts } = createFakeAdapter()
+    const a = { group: 'g', listId: 'a', onSend: vi.fn(), onEnd: vi.fn(), onReorder: vi.fn() }
+    const b = { group: 'g', listId: 'b', onReceive: vi.fn(), onReorder: vi.fn() }
+    const { left, right, root } = mountTwoLists(adapter, a, b)
+    await flush()
+    const [ctxA, ctxB] = byList(contexts)
+    expect(ctxA.transfer?.group).toBe('g')
+
+    ctxA.emit.start(0)
+    expect(ctxB.transfer!.canAccept()).toBe(true)
+    // A list never "accepts" its own item: that is a reorder.
+    expect(ctxA.transfer!.canAccept()).toBe(false)
+
+    const before = right.value
+    ctxA.emit.drop(0, 1, ctxB.container)
+    expect(ids(left)).toEqual([2, 3])
+    expect(ids(right)).toEqual([10, 1, 20])
+    expect(right.value).not.toBe(before)
+
+    const handles = { from: { id: 'a', element: ctxA.container }, to: { id: 'b', element: ctxB.container } }
+    expect(a.onSend).toHaveBeenCalledWith({ item: { id: 1 }, ...handles, oldIndex: 0, newIndex: 1 })
+    expect(b.onReceive).toHaveBeenCalledWith({ item: { id: 1 }, ...handles, oldIndex: 0, newIndex: 1 })
+    expect(a.onEnd).toHaveBeenCalledWith({ item: { id: 1 }, oldIndex: 0, newIndex: 1, canceled: false })
+    expect(a.onReorder).not.toHaveBeenCalled()
+    expect(b.onReorder).not.toHaveBeenCalled()
+
+    await nextTick()
+    expect(domIds(root.querySelector('.b') as HTMLElement)).toEqual([10, 1, 20])
+    // The drag is over: nothing is accepted any more.
+    expect(ctxB.transfer!.canAccept()).toBe(false)
+  })
+
+  it('copies the item with `clone` and keeps it in the source list', async () => {
+    const { adapter, contexts } = createFakeAdapter()
+    const a = { group: 'g', clone: (item: Item) => ({ id: item.id * 100 }), onSend: vi.fn() }
+    const b = { group: 'g', onReceive: vi.fn() }
+    const { left, right } = mountTwoLists(adapter, a, b)
+    await flush()
+    const [ctxA, ctxB] = byList(contexts)
+    expect(ctxA.transfer!.clone).toBe(true)
+    expect(ctxB.transfer!.clone).toBe(false)
+
+    ctxA.emit.start(1)
+    ctxA.emit.drop(1, 2, ctxB.container)
+    expect(ids(left)).toEqual([1, 2, 3])
+    expect(ids(right)).toEqual([10, 20, 200])
+    expect(a.onSend.mock.calls[0]![0].item).toEqual({ id: 2 })
+    expect(b.onReceive.mock.calls[0]![0].item).toEqual({ id: 200 })
+    // Generated ids when `listId` is omitted.
+    expect(b.onReceive.mock.calls[0]![0].from.id).toMatch(/^nuxt-sortable-\d+$/)
+  })
+
+  it('respects `canDrop` and does not move a refused item', async () => {
+    const { adapter, contexts } = createFakeAdapter()
+    const canDrop = vi.fn(({ item }: { item: Item }) => item.id !== 1)
+    const { left, right } = mountTwoLists(adapter, { group: 'g', listId: 'a' }, { group: 'g', canDrop })
+    await flush()
+    const [ctxA, ctxB] = byList(contexts)
+
+    ctxA.emit.start(0)
+    expect(ctxB.transfer!.canAccept()).toBe(false)
+    expect(canDrop).toHaveBeenCalledWith({ item: { id: 1 }, from: { id: 'a', element: ctxA.container } })
+    ctxA.emit.drop(0, 0, ctxB.container)
+    expect(ids(left)).toEqual([1, 2, 3])
+    expect(ids(right)).toEqual([10, 20])
+
+    ctxA.emit.start(1)
+    expect(ctxB.transfer!.canAccept()).toBe(true)
+  })
+
+  it('ignores lists without a group, of another group, and out-of-range indices', async () => {
+    const { adapter, contexts } = createFakeAdapter()
+    const { left, right } = mountTwoLists(adapter, { group: 'g' }, { group: 'other' })
+    await flush()
+    const [ctxA, ctxB] = byList(contexts)
+    ctxA.emit.start(0)
+    expect(ctxB.transfer!.canAccept()).toBe(false)
+    ctxA.emit.drop(0, 0, ctxB.container)
+    ctxA.emit.start(0)
+    ctxA.emit.drop(0, 99, ctxB.container)
+    expect(ids(left)).toEqual([1, 2, 3])
+    expect(ids(right)).toEqual([10, 20])
+
+    const plain = createFakeAdapter()
+    mountTwoLists(plain.adapter, {}, {})
+    await flush()
+    expect(plain.contexts.map(c => c.transfer)).toEqual([undefined, undefined])
+  })
+
+  it('forgets a list when it unmounts', async () => {
+    const { adapter, contexts } = createFakeAdapter()
+    const { left, right, show } = mountTwoLists(adapter, { group: 'g' }, { group: 'g' })
+    await flush()
+    const [ctxA, ctxB] = byList(contexts)
+    show.value = false
+    await nextTick()
+    ctxA.emit.start(0)
+    ctxA.emit.drop(0, 0, ctxB.container)
+    expect(ids(left)).toEqual([1, 2, 3])
+    expect(ids(right)).toEqual([10, 20])
+  })
+
+  it('warns once when the engine cannot move items between lists', async () => {
+    const { adapter } = createFakeAdapter()
+    adapter.name = 'no-transfer'
+    adapter.capabilities = { ...adapter.capabilities, transfer: false }
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const useSortable = createUseSortable({ adapter, dev: true })
+    const Comp = defineComponent({
+      setup() {
+        const el = ref<HTMLElement | null>(null)
+        useSortable(el, ref<Item[]>([]), { group: 'g' })
+        useSortable(el, ref<Item[]>([]), { group: 'g' })
+        return () => h('ul', { ref: el })
+      },
+    })
+    createApp(Comp).mount(document.createElement('div'))
+    await flush()
+    expect(warn.mock.calls.filter(([m]) => String(m).includes('`group`'))).toHaveLength(1)
+    warn.mockRestore()
   })
 })
 

@@ -13,11 +13,12 @@ const columns: { key: Column, title: string }[] = [
   { key: 'done', title: 'Done' },
 ]
 
-// Dragging between lists is not supported yet. Until then, move cards between arrays yourself.
-function moveCard(card: Card, from: Column, to: Column) {
-  board.value[from] = board.value[from].filter(c => c.id !== card.id)
-  board.value[to] = [card, ...board.value[to]]
+// Cards reach "Done" only from "Doing". The other columns accept every card.
+function canDrop(column: Column) {
+  return column === 'done' ? ({ from }: { from: { id: string } }) => from.id === 'doing' : undefined
 }
+
+const { log } = useDemoLog()
 // Site helper: shows these variables live next to the demo.
 useDemoState({
   'board.todo': () => board.value.todo,
@@ -29,41 +30,30 @@ useDemoState({
 <template>
   <div class="grid gap-3 sm:grid-cols-3">
     <section
-      v-for="(column, columnIndex) in columns"
+      v-for="column in columns"
       :key="column.key"
       class="rounded-lg bg-elevated/60 p-2"
     >
       <h3 class="mb-2 px-1 text-sm font-medium">
         {{ column.title }}
       </h3>
-      <!-- Each column is sortable on its own. -->
+      <!-- Lists with the same group exchange cards. Each column keeps its own array. -->
       <SortableList
         v-model="board[column.key]"
         :get-key="card => card.id"
-        ignore="button"
-        class="min-h-10 space-y-2"
+        group="board"
+        :list-id="column.key"
+        :can-drop="canDrop(column.key)"
+        class="min-h-24 space-y-2"
+        @receive="({ item, from, to, newIndex }) => log(`receive: ${item.title} ${from.id} → ${to.id} at ${newIndex}`)"
+        @reorder="({ item, oldIndex, newIndex }) => log(`reorder: ${item.title} ${oldIndex} → ${newIndex}`)"
       >
-        <template #default="{ item }">
-          <div class="demo-item cursor-grab">
-            <span class="flex-1">{{ item.title }}</span>
-            <UButton
-              v-if="columnIndex > 0"
-              icon="i-lucide-arrow-left"
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              :aria-label="`Move ${item.title} to ${columns[columnIndex - 1]!.title}`"
-              @click="moveCard(item, column.key, columns[columnIndex - 1]!.key)"
-            />
-            <UButton
-              v-if="columnIndex < columns.length - 1"
-              icon="i-lucide-arrow-right"
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              :aria-label="`Move ${item.title} to ${columns[columnIndex + 1]!.title}`"
-              @click="moveCard(item, column.key, columns[columnIndex + 1]!.key)"
-            />
+        <template #default="{ item, isActive }">
+          <div
+            class="demo-item cursor-grab"
+            :class="isActive && 'opacity-40'"
+          >
+            {{ item.title }}
           </div>
         </template>
       </SortableList>

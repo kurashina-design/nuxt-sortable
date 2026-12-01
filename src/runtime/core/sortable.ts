@@ -10,13 +10,21 @@ import {
   watch,
 } from 'vue'
 import type { Ref } from 'vue'
-import type { DropIndicatorHint, EngineAdapter, EngineInstance } from './engine'
+import type { DropIndicatorHint, EngineAdapter, EngineInstance, EngineTransfer } from './engine'
 import { announce } from './announce'
 import { captureFocus } from './focus'
 import { announcementText, keyboardAction } from './keyboard'
 import { isIndex, moveItem } from './list'
 import { resolveOptions, unsupportedOptions } from './options'
-import type { SortableDefaults, SortableTarget, UseSortableOptions, UseSortableReturn } from './types'
+import { activeDrag, findList, nextListId, registerList, setActiveDrag } from './transfer'
+import type { TransferList } from './transfer'
+import type {
+  SortableDefaults,
+  SortableTarget,
+  SortableTransferEvent,
+  UseSortableOptions,
+  UseSortableReturn,
+} from './types'
 
 export interface CreateUseSortableConfig {
   adapter: EngineAdapter
@@ -255,10 +263,67 @@ export function createUseSortable(config: CreateUseSortableConfig) {
       })
     }
 
+    // Moving items between lists of the same group: this list's entry in the registry, while mounted.
+    let transferList: TransferList | undefined
+    let unregister: (() => void) | undefined
+
+    function createTransferList(el: HTMLElement, group: string): TransferList {
+      return {
+        handle: { id: options.listId ?? nextListId(), element: el },
+        group,
+        accepts: (item, from) => (options.canDrop ? options.canDrop({ item: item as T, from }) : true),
+        count: () => list.value.length,
+        insert(item, index) {
+          const next = list.value.slice()
+          next.splice(index, 0, item as T)
+          list.value = next
+        },
+        received: event => options.onReceive?.(event as SortableTransferEvent<T>),
+      }
+    }
+
+    function createEngineTransfer(entry: TransferList): EngineTransfer {
+      return {
+        group: entry.group,
+        clone: !!options.clone,
+        canAccept() {
+          const drag = activeDrag()
+          return !!drag && drag.source !== entry && drag.source.group === entry.group
+            && entry.accepts(drag.item, drag.source.handle)
+        },
+      }
+    }
+
+    /** Moves (or copies, with `clone`) the item at `from` to index `to` of the list on `target`. */
+    function transferTo(target: HTMLElement, from: number, to: number, item: T): boolean {
+      const source = transferList
+      const dest = findList(target)
+      if (!source || !dest || dest === source || dest.group !== source.group)
+        return false
+      if (!isIndex(list.value, from) || !Number.isInteger(to) || to < 0 || to > dest.count())
+        return false
+      if (!dest.accepts(item, source.handle))
+        return false
+      const added = options.clone ? options.clone(item) : item
+      // Assign new arrays so `defineModel` refs emit `update:modelValue`.
+      if (!options.clone)
+        list.value = list.value.filter((_, index) => index !== from)
+      dest.insert(added, to)
+      const event = { from: source.handle, to: dest.handle, oldIndex: from, newIndex: to }
+      options.onSend?.({ item, ...event })
+      dest.received({ item: added, ...event })
+      return true
+    }
+
     function attachKeyboard(el: HTMLElement) {
       const listener = (event: KeyboardEvent) => onKeydown(el, event)
       el.addEventListener('keydown', listener)
       return () => el.removeEventListener('keydown', listener)
+    }
+
+    function clearActiveDrag() {
+      if (transferList && activeDrag()?.source === transferList)
+        setActiveDrag(null)
     }
 
     function reset() {
@@ -298,6 +363,12 @@ export function createUseSortable(config: CreateUseSortableConfig) {
         removeKeyboard = attachKeyboard(el)
       if (internal.onPress)
         removePress = attachPress(el)
+      let transfer: EngineTransfer | undefined
+      if (options.group && config.adapter.capabilities.transfer) {
+        transferList = createTransferList(el, options.group)
+        unregister = registerList(el, transferList)
+        transfer = createEngineTransfer(transferList)
+      }
 
       if (config.dev) {
         // Only warn about options passed to this call: global defaults are meant to apply where supported.
@@ -308,6 +379,11 @@ export function createUseSortable(config: CreateUseSortableConfig) {
             continue
           warned.add(key)
           console.warn(`[nuxt-sortable] \`${name}\` is not supported by the "${config.adapter.name}" engine and is ignored.`)
+        }
+        const transferKey = `${config.adapter.name}:group`
+        if (options.group && !config.adapter.capabilities.transfer && !warned.has(transferKey)) {
+          warned.add(transferKey)
+          console.warn(`[nuxt-sortable] \`group\` is not supported by the "${config.adapter.name}" engine yet. Items stay in their list.`)
         }
       }
 
@@ -326,6 +402,7 @@ export function createUseSortable(config: CreateUseSortableConfig) {
         },
         options: resolved,
         applyDragPreview: internal.preview ? applyDragPreview : undefined,
+        transfer,
         engineOptions: options.engineOptions,
         emit: {
           start(index) {
@@ -333,6 +410,8 @@ export function createUseSortable(config: CreateUseSortableConfig) {
             isDragging.value = true
             activeIndex.value = index
             overIndex.value = index
+            if (dragItem !== undefined && transferList)
+              setActiveDrag({ source: transferList, item: dragItem })
             if (dragItem !== undefined)
               options.onStart?.({ item: dragItem, index })
           },
@@ -340,12 +419,18 @@ export function createUseSortable(config: CreateUseSortableConfig) {
             overIndex.value = index
             indicator.value = hint ?? null
           },
-          drop(from, to) {
+          drop(from, to, target) {
             const item = dragItem ?? list.value[from]
             reset()
             dragItem = undefined
+            clearActiveDrag()
             if (item === undefined)
               return
+            if (target && target !== el) {
+              const moved = transferTo(target, from, to, item)
+              options.onEnd?.({ item, oldIndex: from, newIndex: moved ? to : from, canceled: false })
+              return
+            }
             move(from, to)
             options.onEnd?.({ item, oldIndex: from, newIndex: to, canceled: false })
           },
@@ -354,6 +439,7 @@ export function createUseSortable(config: CreateUseSortableConfig) {
             const index = activeIndex.value
             reset()
             dragItem = undefined
+            clearActiveDrag()
             if (item !== undefined && index !== null)
               options.onEnd?.({ item, oldIndex: index, newIndex: index, canceled: true })
           },
@@ -379,6 +465,9 @@ export function createUseSortable(config: CreateUseSortableConfig) {
       removeKeyboard = undefined
       removePress?.()
       removePress = undefined
+      unregister?.()
+      unregister = undefined
+      transferList = undefined
       generation++
       instance?.destroy()
       instance = undefined

@@ -12,7 +12,13 @@ import type { EngineAdapter, EngineContext, EngineInstance, ResolvedEngineOption
 type SortableOptions = Sortable.Options
 
 /** Callbacks the adapter relies on. User `engineOptions` with these names are chained, never replace them. */
-const RESERVED_CALLBACKS = ['onStart', 'onEnd', 'onChange', 'setData'] as const
+const RESERVED_CALLBACKS = ['onStart', 'onEnd', 'onChange', 'onClone', 'setData'] as const
+
+/**
+ * Options the module owns. User `engineOptions` with these names are ignored: SortableJS would move
+ * elements between lists without the module updating the arrays.
+ */
+const OWNED_OPTIONS = ['group'] as const
 
 export function toSortableOptions(options: ResolvedEngineOptions): SortableOptions {
   const a = options.activation
@@ -44,6 +50,14 @@ export function createSortableJsInstance(SortableCtor: typeof Sortable, ctx: Eng
   let dragged: HTMLElement | null = null
   let originalNext: Node | null = null
   let startIndex = -1
+  // In clone mode, SortableJS leaves a copy of the dragged element in this list when it moves to another.
+  let cloned: HTMLElement | null = null
+
+  function removeClone() {
+    if (cloned && cloned !== dragged)
+      cloned.remove()
+    cloned = null
+  }
 
   /** Put the dragged element back to its pre-drag position. */
   function restoreDom() {
@@ -65,15 +79,24 @@ export function createSortableJsInstance(SortableCtor: typeof Sortable, ctx: Eng
     return index === -1 || !ctx.canDrag(index)
   }
 
+  const transfer = ctx.transfer
   const own: SortableOptions = {
     ...toSortableOptions(ctx.options),
     filter: (evt, item) => isIgnored(evt, item),
+    // Without a group, SortableJS keeps items in their list (each instance gets a unique group).
+    ...(transfer
+      ? { group: { name: transfer.group, pull: transfer.clone ? 'clone' : true, put: () => transfer.canAccept() } }
+      : {}),
     // Called on native drag start only (not in SortableJS's fallback mode, used for touch).
     setData(dataTransfer, dragEl) {
       // SortableJS's default.
       dataTransfer.setData('Text', dragEl.textContent ?? '')
       ctx.applyDragPreview?.((element, x, y) => dataTransfer.setDragImage(element, x, y))
       ;(user.setData as SortableOptions['setData'])?.(dataTransfer, dragEl)
+    },
+    onClone(evt) {
+      cloned = evt.clone
+      ;(user.onClone as SortableOptions['onClone'])?.(evt)
     },
     onStart(evt) {
       dragged = evt.item
@@ -84,21 +107,31 @@ export function createSortableJsInstance(SortableCtor: typeof Sortable, ctx: Eng
       ;(user.onStart as SortableOptions['onStart'])?.(evt)
     },
     onChange(evt) {
-      emit.over(evt.newDraggableIndex ?? null)
+      // While the item is over another list, it has no position in this one.
+      const inThisList = !evt.to || evt.to === container
+      emit.over(inThisList ? (evt.newDraggableIndex ?? null) : null)
       ;(user.onChange as SortableOptions['onChange'])?.(evt)
     },
     onEnd(evt) {
+      // `newDraggableIndex` is the position in the list where the item was dropped.
+      const target = evt.to && evt.to !== container ? evt.to : undefined
+      cloned ??= evt.clone ?? null
+      removeClone()
       restoreDom()
       const to = evt.newDraggableIndex ?? startIndex
       dragged = null
       originalNext = null
-      emit.drop(startIndex, to)
+      if (target)
+        emit.drop(startIndex, to, target)
+      else
+        emit.drop(startIndex, to)
       ;(user.onEnd as SortableOptions['onEnd'])?.(evt)
     },
   }
 
   const passthrough = Object.fromEntries(
-    Object.entries(user).filter(([key]) => !(RESERVED_CALLBACKS as readonly string[]).includes(key)),
+    Object.entries(user).filter(([key]) =>
+      !(RESERVED_CALLBACKS as readonly string[]).includes(key) && !(OWNED_OPTIONS as readonly string[]).includes(key)),
   )
   const sortable = SortableCtor.create(container, { ...passthrough, ...own })
 
@@ -113,6 +146,7 @@ export function createSortableJsInstance(SortableCtor: typeof Sortable, ctx: Eng
     },
     destroy() {
       if (dragged) {
+        removeClone()
         restoreDom()
         dragged = null
         emit.cancel()
@@ -134,6 +168,7 @@ export const sortableJsAdapter: EngineAdapter = {
     preview: true,
     keyboard: false,
     virtualization: false,
+    transfer: true,
   },
   async mount(ctx) {
     // Loaded lazily so the engine never runs (or ships) on the server.

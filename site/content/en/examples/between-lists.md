@@ -1,25 +1,19 @@
 ---
-title: "Moving between lists (not yet)"
-description: "A board where each column is sortable. Moving cards across columns uses buttons for now."
+title: "Moving between lists"
+description: "A board whose columns exchange cards. Each column keeps its own array."
 demo: between-lists
-category: limits
+category: lists
 order: 1
-uses: ["move between arrays"]
+uses: ["group", "list-id", "can-drop", "@receive"]
 ---
 
-## Status
+## How it works
 
-Dragging items **between lists** (for example a kanban board) is planned, but not supported yet. Each `<SortableList>` sorts only its own array.
+- Lists with the same `group` exchange items. Drag a card to another column.
+- Each column keeps its own `v-model` array. On a drop, the card is removed from one array and inserted into the other, and Vue re-renders both.
+- The column that gets the card emits `receive`, and the column it left emits `send`. Both carry `{ item, from, to, oldIndex, newIndex }`. `from` and `to` are `{ id, element }`, where `id` is the `list-id`.
+- To save, listen to `receive`: one drop runs it once. Moves inside one column still emit `reorder`.
+- `can-drop` decides whether a list accepts an item from another list. Here, "Done" accepts cards from "Doing" only.
+- Give empty lists a height (here `min-h-24`), so there is room to drop.
 
-Until then, move items between arrays yourself, as the arrow buttons do here. The lists follow their arrays, so the cards appear in the other column at once.
-
-## Also not supported
-
-| Feature | Status |
-|---|---|
-| Dragging between lists, cloning | Planned |
-| `v-sortable` directive | Planned |
-| Multi-select dragging, swapping | Planned |
-| Nested lists (trees) | Out of scope for now |
-
-If you need one of these, please open an issue with your use case.
+`<SortableVirtualList>` cannot move items between lists yet, and a `<SortableList>` cannot exchange items with a `<SortableVirtualList>`.

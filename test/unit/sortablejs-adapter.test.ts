@@ -156,4 +156,77 @@ describe('SortableJS adapter', () => {
     expect(dataTransfer.setDragImage).toHaveBeenCalledWith(preview, 3, 4)
     expect(userSetData).toHaveBeenCalledWith(dataTransfer, item)
   })
+
+  it('joins the group of the list and asks the module before accepting an item', () => {
+    const container = createContainer()
+    const { Ctor, options } = createFakeSortable()
+    const canAccept = vi.fn(() => false)
+    const { ctx } = createContext(container, {
+      transfer: { group: 'tasks', clone: false, canAccept },
+      engineOptions: { group: 'hijack' },
+    })
+    createSortableJsInstance(Ctor, ctx)
+    const group = options().group as Sortable.GroupOptions
+    expect(group.name).toBe('tasks')
+    expect(group.pull).toBe(true)
+    expect((group.put as () => boolean)()).toBe(false)
+    expect(canAccept).toHaveBeenCalled()
+  })
+
+  it('pulls clones with `clone`, and has no group (nor the user\'s) without transfer', () => {
+    const { Ctor, options } = createFakeSortable()
+    createSortableJsInstance(Ctor, createContext(createContainer(), {
+      transfer: { group: 'tasks', clone: true, canAccept: () => true },
+    }).ctx)
+    expect((options().group as Sortable.GroupOptions).pull).toBe('clone')
+
+    const plain = createFakeSortable()
+    createSortableJsInstance(plain.Ctor, createContext(createContainer(), { engineOptions: { group: 'hijack' } }).ctx)
+    expect(plain.options().group).toBeUndefined()
+  })
+
+  it('puts an item dropped in another list back before reporting the target list', () => {
+    const source = createContainer()
+    const target = document.createElement('ul')
+    target.innerHTML = '<!--[--><li>x</li><li>y</li><!--]-->'
+    const { Ctor, options } = createFakeSortable()
+    const { ctx, emit } = createContext(source, { transfer: { group: 'g', clone: false, canAccept: () => true } })
+    createSortableJsInstance(Ctor, ctx)
+
+    const item = source.children[1] as HTMLElement
+    options().onStart!(sortableEvent({ item }))
+    // SortableJS moves "b" between "x" and "y" of the other list.
+    target.insertBefore(item, target.children[1]!)
+    options().onChange!(sortableEvent({ item, to: target, newDraggableIndex: 1 }))
+    expect(emit.over).toHaveBeenLastCalledWith(null)
+
+    emit.drop.mockImplementation(() => {
+      expect(text(source)).toBe('<!--[-->abcd<!--]-->')
+      expect(text(target)).toBe('<!--[-->xy<!--]-->')
+    })
+    options().onEnd!(sortableEvent({ item, from: source, to: target, newDraggableIndex: 1 }))
+    expect(emit.drop).toHaveBeenCalledWith(1, 1, target)
+  })
+
+  it('removes the copy SortableJS leaves behind in clone mode', () => {
+    const source = createContainer()
+    const target = document.createElement('ul')
+    const { Ctor, options } = createFakeSortable()
+    const { ctx, emit } = createContext(source, { transfer: { group: 'g', clone: true, canAccept: () => true } })
+    createSortableJsInstance(Ctor, ctx)
+
+    const item = source.children[0] as HTMLElement
+    options().onStart!(sortableEvent({ item }))
+    const clone = item.cloneNode(true) as HTMLElement
+    options().onClone!(sortableEvent({ item, clone }))
+    // The copy takes the item's place; the item moves to the other list.
+    source.insertBefore(clone, item)
+    target.appendChild(item)
+
+    options().onEnd!(sortableEvent({ item, clone, from: source, to: target, newDraggableIndex: 0 }))
+    expect(text(source)).toBe('<!--[-->abcd<!--]-->')
+    expect(source.contains(clone)).toBe(false)
+    expect(target.children).toHaveLength(0)
+    expect(emit.drop).toHaveBeenCalledWith(0, 0, target)
+  })
 })

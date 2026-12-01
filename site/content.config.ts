@@ -11,7 +11,7 @@ const examples = (locale: 'en' | 'ja') => defineCollection({
   schema: z.object({
     // File name in app/examples/ (without .vue). The demo and its source come from that file.
     demo: z.string(),
-    category: z.enum(['basics', 'control', 'state', 'accessibility', 'composable', 'virtual', 'limits']),
+    category: z.enum(['basics', 'control', 'state', 'lists', 'accessibility', 'composable', 'virtual']),
     order: z.number(),
     // Props, events or APIs the example shows, for the gallery cards.
     uses: z.array(z.string()).default([]),

@@ -61,19 +61,19 @@
       "basics": "基本",
       "control": "ドラッグの制御",
       "state": "状態と保存",
+      "lists": "リストをまたぐ",
       "accessibility": "アクセシビリティ",
       "composable": "コンポーザブル",
-      "virtual": "仮想リスト",
-      "limits": "まだできないこと"
+      "virtual": "仮想リスト"
     },
     "categoryDescriptions": {
       "basics": "リスト、横並び、グリッド、表。",
       "control": "ハンドル、固定する項目、入力欄、無効化、タッチ。",
       "state": "順番の保存、項目の追加と削除、ドラッグ中の見た目。",
+      "lists": "グループのリストの間で、項目を移したり複製したりします。",
       "accessibility": "ポインターを使わない並べ替え。",
       "composable": "自分で描画するマークアップに useSortable を使う。",
-      "virtual": "SortableVirtualList で数万件を扱う。",
-      "limits": "まだ対応していないことと、その代わりの方法。"
+      "virtual": "SortableVirtualList で数万件を扱う。"
     }
   },
   "demo": {

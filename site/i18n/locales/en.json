@@ -61,19 +61,19 @@
       "basics": "Basics",
       "control": "Controlling the drag",
       "state": "State and saving",
+      "lists": "Between lists",
       "accessibility": "Accessibility",
       "composable": "Composable",
-      "virtual": "Virtual lists",
-      "limits": "Not supported yet"
+      "virtual": "Virtual lists"
     },
     "categoryDescriptions": {
       "basics": "Lists, rows, grids and tables.",
       "control": "Handles, locked items, inputs, disabling and touch.",
       "state": "Saving the order, adding and removing items, and drag styles.",
+      "lists": "Move and copy items between the lists of a group.",
       "accessibility": "Reordering without a pointer.",
       "composable": "useSortable for markup you render yourself.",
-      "virtual": "Tens of thousands of items with SortableVirtualList.",
-      "limits": "What the module does not do yet, and what to use instead."
+      "virtual": "Tens of thousands of items with SortableVirtualList."
     }
   },
   "demo": {

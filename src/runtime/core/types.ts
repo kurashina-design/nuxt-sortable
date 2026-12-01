@@ -59,6 +59,26 @@ export interface SortableEndEvent<T> extends SortableReorderEvent<T> {
   canceled: boolean
 }
 
+/** Identifies a list in `receive` and `send` events. */
+export interface SortableListHandle {
+  /** The `listId` of the list, or a generated id when it has none. */
+  id: string
+  /** The list element. */
+  element: HTMLElement
+}
+
+/** An item moved (or was copied) from one list to another list in the same `group`. */
+export interface SortableTransferEvent<T> {
+  /** In `send`, the dragged item. In `receive`, the item added to the list: the copy made by `clone`, if any. */
+  item: T
+  from: SortableListHandle
+  to: SortableListHandle
+  /** Index of the item in the list it came from. */
+  oldIndex: number
+  /** Index of the item in the list it went to. */
+  newIndex: number
+}
+
 /** Passed to the announcement functions. Indices are 0-based. */
 export interface SortableAnnouncementEvent<T> {
   item: T
@@ -105,11 +125,32 @@ export interface UseSortableOptions<T> extends SortableDefaults {
   keyboard?: boolean
   /** Screen reader texts for keyboard sorting. Default: English. */
   announcements?: SortableAnnouncements<T>
+  /**
+   * Lists with the same `group` exchange items by dragging. Each list keeps its own array: on a drop, the item
+   * is removed from one array and inserted into the other. Lists in a group should hold the same item type.
+   */
+  group?: string
+  /** Identifies this list in `receive` and `send` events (`from.id`, `to.id`). Default: a generated id. */
+  listId?: string
+  /**
+   * Dragging an item to another list copies it instead of moving it: this list keeps the item,
+   * and the other list receives `clone(item)`. Return a copy with a new key.
+   */
+  clone?: (item: T) => T
+  /** Whether this list accepts an item dragged from another list of its `group`. Default: always. */
+  canDrop?: (ctx: { item: T, from: SortableListHandle }) => boolean
   onStart?: (event: SortableStartEvent<T>) => void
   /** Called after the list was reordered (by a drag or by `move()`). */
   onReorder?: (event: SortableReorderEvent<T>) => void
-  /** Called when a drag finishes, whether or not the order changed. */
+  /**
+   * Called when a drag finishes, whether or not the order changed. For a drag to another list,
+   * it is called on the list the drag started in, and `newIndex` is the index in the other list.
+   */
   onEnd?: (event: SortableEndEvent<T>) => void
+  /** Called on this list when it received an item from another list (its array is already updated). */
+  onReceive?: (event: SortableTransferEvent<T>) => void
+  /** Called on this list when one of its items was dragged to another list (also with `clone`). */
+  onSend?: (event: SortableTransferEvent<T>) => void
   /**
    * Options passed to the underlying engine as-is.
    *
@@ -159,6 +200,14 @@ export interface SortableListProps<T> {
   keyboard?: boolean
   /** Screen reader texts for keyboard sorting. Default: English. */
   announcements?: SortableAnnouncements<T>
+  /** Lists with the same `group` exchange items by dragging (see `UseSortableOptions.group`). */
+  group?: string
+  /** Identifies this list in `receive` and `send` events. Default: a generated id. */
+  listId?: string
+  /** Dragging an item to another list copies it: return a copy with a new key. */
+  clone?: (item: T) => T
+  /** Whether this list accepts an item from another list of its `group`. Default: always. */
+  canDrop?: (ctx: { item: T, from: SortableListHandle }) => boolean
   /** Engine-specific, no compatibility guarantee. */
   engineOptions?: Record<string, unknown>
 }
@@ -190,6 +239,8 @@ export interface SortableListEmits<T> {
   start: [event: SortableStartEvent<T>]
   reorder: [event: SortableReorderEvent<T>]
   end: [event: SortableEndEvent<T>]
+  receive: [event: SortableTransferEvent<T>]
+  send: [event: SortableTransferEvent<T>]
 }
 
 /** Default slot props shared by both components. */

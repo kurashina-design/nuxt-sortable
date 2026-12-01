@@ -32,6 +32,17 @@ export interface EngineCapabilities {
   preview: boolean
   /** Works when only part of the list is rendered (virtual scrolling). */
   virtualization: boolean
+  /** Can move items between lists of the same group (`ctx.transfer`). */
+  transfer: boolean
+}
+
+/** Set when the list belongs to a group: items may be dragged to and from other lists of the group. */
+export interface EngineTransfer {
+  group: string
+  /** Items dragged out of this list are copied, not moved. */
+  clone: boolean
+  /** Whether this list accepts the item being dragged from another list now. Call it while hovering. */
+  canAccept: () => boolean
 }
 
 /** Where an indicator-style engine would draw the drop line: before or after the item at `index`. */
@@ -52,8 +63,12 @@ export interface EngineEmit {
    * Engines that don't move DOM nodes pass a `hint` so a drop indicator can be drawn.
    */
   over: (index: number | null, hint?: DropIndicatorHint | null) => void
-  /** The drag finished. `from === to` means the order did not change. */
-  drop: (from: number, to: number) => void
+  /**
+   * The drag finished. `from === to` means the order did not change.
+   * When the item was dropped in another list, pass that list's container as `target`;
+   * `to` is then the data index in that list.
+   */
+  drop: (from: number, to: number, target?: HTMLElement) => void
   /** The drag was cancelled; the order must not change. */
   cancel: () => void
 }
@@ -79,6 +94,8 @@ export interface EngineContext {
    * with the engine's `DataTransfer.setDragImage`. Does nothing without a preview.
    */
   applyDragPreview?: (setDragImage: (element: Element, x: number, y: number) => void) => void
+  /** Moving items between lists. Absent when the list has no group, or the engine lacks `transfer`. */
+  transfer?: EngineTransfer
   /** Raw, engine-specific options from the user. */
   engineOptions?: Record<string, unknown>
   emit: EngineEmit

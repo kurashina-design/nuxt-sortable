@@ -62,9 +62,15 @@ const { isDragging, activeIndex, overIndex, move } = useSortableJs(container, mo
   engineOptions: props.engineOptions,
   keyboard: props.keyboard,
   announcements: props.announcements,
+  group: props.group,
+  listId: props.listId,
+  clone: props.clone,
+  canDrop: props.canDrop,
   onStart: e => emit('start', e),
   onReorder: e => emit('reorder', e),
   onEnd: e => emit('end', e),
+  onReceive: e => emit('receive', e),
+  onSend: e => emit('send', e),
 }, {
   preview: slots.preview ? () => previewEl.value : undefined,
   onPress: slots.preview

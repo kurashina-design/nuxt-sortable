@@ -397,4 +397,58 @@ describe('browser', async () => {
     expect(image).toMatchObject({ className: 'nuxt-sortable-preview', text: 'Moving row-0' })
     expect(problems).toEqual([])
   })
+
+  /** A point in the lower (or upper) part of an element, for drops between lists. */
+  async function pointIn(locator: Locator, part: 'top' | 'bottom' | 'middle' = 'middle') {
+    const box = (await locator.boundingBox())!
+    const y = part === 'top' ? box.y + 6 : part === 'bottom' ? box.y + box.height - 6 : box.y + box.height / 2
+    return { x: box.x + box.width / 2, y }
+  }
+
+  /** The texts of the item elements in a list, to check the DOM matches the arrays. */
+  const domItems = (page: Page, testId: string) =>
+    page.getByTestId(testId).locator(':scope > .nuxt-sortable-item').allTextContents().then(t => t.map(s => s.trim()).join(','))
+
+  it('<SortableList group> moves an item to another list and reports send and receive', async () => {
+    const { page, problems } = await open('/transfer')
+    const todo = page.getByTestId('todo').locator('.nuxt-sortable-item')
+    const done = page.getByTestId('done').locator('.nuxt-sortable-item')
+    await dragToPoint(page, todo.nth(0), await pointIn(done.nth(0), 'bottom'))
+    expect(await text(page, 'state')).toBe('p1,p2|b,c|x,a,y,z|')
+    expect((await text(page, 'log'))!.split('\n')).toEqual(['send:a:todo>done:0>1', 'receive:a:todo>done:0>1'])
+    expect(await domItems(page, 'todo')).toBe('b,c')
+    expect(await domItems(page, 'done')).toBe('x,a,y,z')
+
+    // Into an empty list.
+    await dragToPoint(page, page.getByTestId('todo').locator('.nuxt-sortable-item').nth(0), await pointIn(page.getByTestId('empty')))
+    expect(await text(page, 'state')).toBe('p1,p2|c|x,a,y,z|b')
+    expect(await domItems(page, 'empty')).toBe('b')
+    expect(problems).toEqual([])
+  })
+
+  it('<SortableList clone> copies the item and keeps the original in place', async () => {
+    const { page, problems } = await open('/transfer')
+    const palette = page.getByTestId('palette').locator('.nuxt-sortable-item')
+    const todo = page.getByTestId('todo').locator('.nuxt-sortable-item')
+    await dragToPoint(page, palette.nth(0), await pointIn(todo.nth(0), 'top'))
+    expect(await text(page, 'state')).toBe('p1,p2|p1-copy1,a,b,c|x,y,z|')
+    expect((await text(page, 'log'))!.split('\n')).toEqual(['send:p1:palette>todo:0>0', 'receive:p1-copy1:palette>todo:0>0'])
+    // SortableJS's leftover copy is gone: the DOM matches the arrays.
+    expect(await domItems(page, 'palette')).toBe('p1,p2')
+    expect(await domItems(page, 'todo')).toBe('p1-copy1,a,b,c')
+    expect(problems).toEqual([])
+  })
+
+  it('<SortableList can-drop> refuses items, and the lists stay unchanged', async () => {
+    const { page, problems } = await open('/transfer')
+    const todo = page.getByTestId('todo').locator('.nuxt-sortable-item')
+    // `done` refuses "c"; `palette` refuses everything. Each drag stays level with the item, so it is not reordered.
+    await dragToPoint(page, todo.nth(2), await pointIn(page.getByTestId('done').locator('.nuxt-sortable-item').nth(2)))
+    await dragToPoint(page, todo.nth(0), await pointIn(page.getByTestId('palette').locator('.nuxt-sortable-item').nth(0)))
+    expect(await text(page, 'state')).toBe('p1,p2|a,b,c|x,y,z|')
+    expect(await text(page, 'log')).toBe('')
+    expect(await domItems(page, 'todo')).toBe('a,b,c')
+    expect(await domItems(page, 'done')).toBe('x,y,z')
+    expect(problems).toEqual([])
+  })
 })

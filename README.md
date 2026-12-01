@@ -16,6 +16,7 @@ A maintained alternative to the abandoned Vue.Draggable / vue.draggable.next, bu
 - **SSR-safe**: no `<ClientOnly>` needed. Drag engines are only loaded and created on the client after mount, and destroyed on unmount.
 - **Components and a composable**: `<SortableList>`, `<SortableVirtualList>` and `useSortable`, all auto-imported.
 - **Virtual scrolling**: `<SortableVirtualList>` sorts lists with tens of thousands of items and auto-scrolls while dragging. It is opt-in.
+- **Between lists**: lists with the same `group` exchange items by dragging, or copy them with `clone`. Each list keeps its own array.
 - **Keyboard sorting**: pick up, move and drop items with the keyboard, with screen reader announcements. Opt-in with `keyboard`.
 - **One API**: both components share the same props, events, slots and exposed methods.
 - **Works with `v-model`**: the bound array is replaced with a reordered copy, so `defineModel()` and `v-model` just work.

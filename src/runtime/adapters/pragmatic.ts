@@ -236,6 +236,8 @@ export const pragmaticAdapter: EngineAdapter = {
     keyboard: false,
     preview: true,
     virtualization: true,
+    // Not yet: moving items between virtual lists comes later.
+    transfer: false,
   },
   async mount(ctx) {
     // Loaded lazily so the engine never runs (or ships) on the server.
