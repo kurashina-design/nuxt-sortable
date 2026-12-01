@@ -128,6 +128,12 @@ export interface SortableVirtualListProps<T> extends SortableListProps<T> {
   estimateSize?: number | ((index: number) => number)
   /** Number of items rendered outside the visible area. Default: `5`. */
   overscan?: number
+  /**
+   * What scrolls the list. Read once, when the component is created.
+   * - `'self'` (default): the component is the scroll container. Give it a fixed height (or width).
+   * - `'window'`: the list grows to its full size and scrolls with the page.
+   */
+  scrollTarget?: 'self' | 'window'
 }
 
 /** Events shared by both components. */

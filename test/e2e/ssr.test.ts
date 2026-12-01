@@ -34,4 +34,11 @@ describe('ssr', async () => {
     const html = await $fetch<string>('/')
     expect(html).toMatch(/sortable:\{defaults:\{animation:123\}\}|"sortable":\{"defaults":\{"animation":123\}\}/)
   })
+
+  it('server-renders <SortableVirtualList scroll-target="window"> without a scroll container', async () => {
+    const html = await $fetch<string>('/window')
+    expect(html).toMatch(/data-testid="window"/)
+    expect(html).toContain('height:40000px')
+    expect(html).not.toMatch(/data-testid="window"[^>]*overflow/)
+  })
 })

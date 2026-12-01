@@ -70,6 +70,7 @@ function setup(driver: Driver) {
     container,
     getItems: () => Array.from(container.children) as HTMLElement[],
     getIndex: el => Array.from(container.children).indexOf(el),
+    getCount: () => container.children.length,
     canDrag: () => true,
     options: resolveOptions(undefined, {}, false),
     emit,

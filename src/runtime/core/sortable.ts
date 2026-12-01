@@ -139,6 +139,7 @@ export function createUseSortable(config: CreateUseSortableConfig) {
         container: el,
         getItems: () => getItems(el),
         getIndex: item => getIndex(el, item),
+        getCount: () => list.value.length,
         scrollElement: config.getScrollElement?.() ?? undefined,
         canDrag: (index) => {
           const item = list.value[index]

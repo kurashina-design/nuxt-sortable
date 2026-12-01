@@ -16,11 +16,29 @@ interface DropTargetEntry {
   getData?: (args: { input: unknown, element: HTMLElement }) => Data
 }
 
+interface Input {
+  clientX: number
+  clientY: number
+}
+
+interface Location {
+  current: { dropTargets: { data: Data }[], input: Input }
+}
+
+type Edge = 'top' | 'bottom' | 'left' | 'right'
+
+/** One pointer position during a simulated drag. `target` is the element under the pointer (`null`: outside). */
+export interface DragStep {
+  target: HTMLElement | null
+  edge?: Edge
+  input?: Partial<Input>
+}
+
 interface MonitorEntry {
   canMonitor?: (args: { source: { data: Data } }) => boolean
   onDragStart?: (args: { source: { data: Data } }) => void
-  onDrag?: (args: { location: { current: { dropTargets: { data: Data }[] } } }) => void
-  onDrop?: (args: { location: { current: { dropTargets: { data: Data }[] } } }) => void
+  onDrag?: (args: { location: Location }) => void
+  onDrop?: (args: { location: Location }) => void
 }
 
 /**
@@ -32,7 +50,7 @@ export function createFakePragmatic() {
   const dropTargets = new Set<DropTargetEntry>()
   const monitors = new Set<MonitorEntry>()
   const autoScroll = vi.fn()
-  let pendingEdge: 'top' | 'bottom' | 'left' | 'right' = 'bottom'
+  let pendingEdge: Edge = 'bottom'
 
   const register = <T>(set: Set<T>, entry: T) => {
     set.add(entry)
@@ -47,7 +65,7 @@ export function createFakePragmatic() {
     monitorForElements: (args => register(monitors, args as unknown as MonitorEntry)) as PragmaticApi['monitorForElements'],
     combine: ((...fns: (() => void)[]) => () => fns.forEach(fn => fn())) as PragmaticApi['combine'],
     attachClosestEdge: ((data: Data) => ({ ...data, edge: pendingEdge })) as PragmaticApi['attachClosestEdge'],
-    extractClosestEdge: ((data: Data) => (data.edge as 'top' | 'bottom' | 'left' | 'right') ?? null) as PragmaticApi['extractClosestEdge'],
+    extractClosestEdge: ((data: Data) => (data.edge as Edge) ?? null) as PragmaticApi['extractClosestEdge'],
     // Same algorithm as @atlaskit/pragmatic-drag-and-drop-hitbox.
     getReorderDestinationIndex: (({ startIndex, indexOfTarget, closestEdgeOfTarget, axis }) => {
       if (startIndex === -1 || indexOfTarget === -1 || closestEdgeOfTarget == null)
@@ -71,21 +89,36 @@ export function createFakePragmatic() {
   const dropTargetOf = (el: Element) => [...dropTargets].find(d => d.element === el)
 
   /** Simulates the engine's lifecycle for a drag from `source` to `target` (or outside when `null`). */
-  function drag(source: HTMLElement, target: HTMLElement | null, edge: typeof pendingEdge = 'bottom') {
+  function drag(source: HTMLElement, target: HTMLElement | null, edge: Edge = 'bottom', input?: Partial<Input>) {
+    return dragPath(source, [{ target, edge, input }])
+  }
+
+  /** Simulates a drag that passes over several positions and drops at the last one. */
+  function dragPath(source: HTMLElement, steps: DragStep[]) {
     const d = draggableOf(source)
     if (!d || (d.canDrag && !d.canDrag({})))
       return false
     const sourceData = { data: d.getInitialData?.({}) ?? {} }
     const active = [...monitors].filter(m => !m.canMonitor || m.canMonitor({ source: sourceData }))
     active.forEach(m => m.onDragStart?.({ source: sourceData }))
-    pendingEdge = edge
-    const t = target ? dropTargetOf(target) : undefined
-    const allowed = t && (!t.canDrop || t.canDrop({ source: sourceData }))
-    const location = { current: { dropTargets: allowed ? [{ data: t.getData?.({ input: {}, element: t.element }) ?? {} }] : [] } }
-    active.forEach(m => m.onDrag?.({ location }))
-    active.forEach(m => m.onDrop?.({ location }))
+    let location: Location | undefined
+    for (const step of steps) {
+      pendingEdge = step.edge ?? 'bottom'
+      const t = step.target ? dropTargetOf(step.target) : undefined
+      const allowed = t && (!t.canDrop || t.canDrop({ source: sourceData }))
+      location = {
+        current: {
+          dropTargets: allowed ? [{ data: t.getData?.({ input: {}, element: t.element }) ?? {} }] : [],
+          input: { clientX: 0, clientY: 0, ...step.input },
+        },
+      }
+      const current = location
+      active.forEach(m => m.onDrag?.({ location: current }))
+    }
+    const last = location!
+    active.forEach(m => m.onDrop?.({ location: last }))
     return true
   }
 
-  return { api, draggables, dropTargets, monitors, autoScroll, draggableOf, dropTargetOf, drag }
+  return { api, draggables, dropTargets, monitors, autoScroll, draggableOf, dropTargetOf, drag, dragPath }
 }

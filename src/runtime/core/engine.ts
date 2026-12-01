@@ -63,6 +63,8 @@ export interface EngineContext {
    * so do not use positions in this array as data indices.
    */
   getItems: () => HTMLElement[]
+  /** Number of items in the data (in a virtual list, more than are rendered). */
+  getCount: () => number
   /** Data index of an item element, or `-1` if it is not an item of this list. */
   getIndex: (element: HTMLElement) => number
   /** The element that scrolls during a drag (virtual lists). Engines may use it for auto-scroll. */

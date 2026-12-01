@@ -1,6 +1,6 @@
 import type { CleanupFn } from '@atlaskit/pragmatic-drag-and-drop/types'
 import type { Edge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/types'
-import type { EngineAdapter, EngineContext, EngineInstance } from '../core/engine'
+import type { DropIndicatorHint, EngineAdapter, EngineContext, EngineInstance } from '../core/engine'
 
 /**
  * Pragmatic drag and drop adapter. Together with `../adapters/sortablejs.ts`, this is the only place
@@ -13,6 +13,8 @@ import type { EngineAdapter, EngineContext, EngineInstance } from '../core/engin
 
 const INSTANCE = '__nuxtSortableInstance'
 const INDEX = '__nuxtSortableIndex'
+/** Marks the drop target that covers the whole list (the space around and between items). */
+const LIST = '__nuxtSortableList'
 
 /** The subset of the Pragmatic API this adapter uses. Injected so it can be tested and lazily loaded. */
 export interface PragmaticApi {
@@ -32,6 +34,15 @@ interface Registration {
   cleanup: CleanupFn
 }
 
+interface Destination {
+  to: number
+  hint: DropIndicatorHint
+}
+
+interface DropTarget {
+  data: Record<string | symbol, unknown>
+}
+
 export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): EngineInstance {
   const { container, emit } = ctx
   // A unique object identifies this list, so drags from other lists are ignored.
@@ -40,6 +51,8 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
   let pointerTarget: Element | null = null
   let startIndex = -1
   let dragging = false
+  // Last destination over an item. Kept while the pointer crosses the space between items.
+  let lastDestination: Destination | null = null
 
   const axis = () => (ctx.options.axis === 'horizontal' ? 'horizontal' : 'vertical')
   const isOwn = (data: Record<string | symbol, unknown>) => data[INSTANCE] === instanceId
@@ -106,16 +119,42 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
     }
   }
 
-  function destination(target: { data: Record<string | symbol, unknown> } | undefined) {
+  function destinationOverItem(indexOfTarget: number, edge: Edge | null): Destination {
+    const to = api.getReorderDestinationIndex({ startIndex, indexOfTarget, closestEdgeOfTarget: edge, axis: axis() })
+    const before = edge === 'top' || edge === 'left'
+    return { to, hint: { index: indexOfTarget, edge: before ? 'before' : 'after' } }
+  }
+
+  /** The pointer is over the list but not over an item: beyond the first or last item, or between two. */
+  function destinationOverList(input: { clientX: number, clientY: number } | undefined): Destination | null {
+    const last = ctx.getCount() - 1
+    if (input && last >= 0) {
+      const horizontal = axis() === 'horizontal'
+      const pointer = horizontal ? input.clientX : input.clientY
+      for (const el of ctx.getItems()) {
+        const index = ctx.getIndex(el)
+        if (index !== 0 && index !== last)
+          continue
+        const rect = el.getBoundingClientRect()
+        if (index === last && pointer >= (horizontal ? rect.right : rect.bottom))
+          return destinationOverItem(last, horizontal ? 'right' : 'bottom')
+        if (index === 0 && pointer <= (horizontal ? rect.left : rect.top))
+          return destinationOverItem(0, horizontal ? 'left' : 'top')
+      }
+    }
+    return lastDestination
+  }
+
+  function destination(target: DropTarget | undefined, input?: { clientX: number, clientY: number }): Destination | null {
     if (!target)
       return null
+    if (target.data[LIST])
+      return destinationOverList(input)
     const indexOfTarget = target.data[INDEX]
     if (typeof indexOfTarget !== 'number' || indexOfTarget < 0)
       return null
-    const edge: Edge | null = api.extractClosestEdge(target.data)
-    const to = api.getReorderDestinationIndex({ startIndex, indexOfTarget, closestEdgeOfTarget: edge, axis: axis() })
-    const before = edge === 'top' || edge === 'left'
-    return { to, hint: { index: indexOfTarget, edge: before ? 'before' as const : 'after' as const } }
+    lastDestination = destinationOverItem(indexOfTarget, api.extractClosestEdge(target.data))
+    return lastDestination
   }
 
   const cleanups: CleanupFn[] = [
@@ -124,22 +163,31 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
       onDragStart: ({ source }) => {
         dragging = true
         startIndex = typeof source.data[INDEX] === 'number' ? source.data[INDEX] : -1
+        lastDestination = null
         emit.start(startIndex)
       },
       onDrag: ({ location }) => {
-        const dest = destination(location.current.dropTargets[0])
+        const dest = destination(location.current.dropTargets[0], location.current.input)
         // No indicator when dropping here would not change the order.
         emit.over(dest ? dest.to : null, dest && dest.to !== startIndex ? dest.hint : null)
       },
       onDrop: ({ location }) => {
         dragging = false
-        const dest = destination(location.current.dropTargets[0])
+        const dest = destination(location.current.dropTargets[0], location.current.input)
+        lastDestination = null
         if (dest)
           emit.drop(startIndex, dest.to)
         else
           emit.cancel()
         sync()
       },
+    }),
+    // The whole list is a drop target too, so dropping in the empty space after the last item
+    // (or between items) does not cancel the drag. Item targets are nested inside and win.
+    api.dropTargetForElements({
+      element: ctx.scrollElement ?? container,
+      canDrop: ({ source }) => isOwn(source.data),
+      getData: () => ({ [INSTANCE]: instanceId, [LIST]: true }),
     }),
     api.autoScrollWindowForElements({ canScroll: ({ source }) => isOwn(source.data) }),
   ]

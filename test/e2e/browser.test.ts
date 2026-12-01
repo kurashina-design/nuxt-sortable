@@ -13,7 +13,7 @@ describe('browser', async () => {
     browser: true,
   })
 
-  async function open() {
+  async function open(path = '/') {
     const problems: string[] = []
     const page = await createPage()
     page.on('console', (msg) => {
@@ -21,7 +21,7 @@ describe('browser', async () => {
         problems.push(msg.text())
     })
     page.on('pageerror', error => problems.push(error.message))
-    await page.goto(url('/'), { waitUntil: 'networkidle' })
+    await page.goto(url(path), { waitUntil: 'networkidle' })
     // Engines are created asynchronously after mount.
     await page.waitForTimeout(300)
     return { page, problems }
@@ -45,6 +45,26 @@ describe('browser', async () => {
     // Wiggle on the target so the final position is reported after any animation settles.
     for (let i = 0; i < 6; i++) {
       await page.mouse.move(x + (i % 2), y)
+      await page.waitForTimeout(40)
+    }
+    await hold?.()
+    await page.mouse.up()
+    await page.waitForTimeout(250)
+  }
+
+  /** Drags from the middle of `source` to a point, moving along both axes at a human pace. */
+  async function dragToPoint(page: Page, source: Locator, to: { x: number, y: number }, hold?: () => Promise<void>) {
+    const s = (await source.boundingBox())!
+    const from = { x: s.x + Math.min(20, s.width / 2), y: s.y + s.height / 2 }
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x + 3, from.y + 3, { steps: 4 })
+    for (let i = 1; i <= 20; i++) {
+      await page.mouse.move(from.x + ((to.x - from.x) * i) / 20, from.y + ((to.y - from.y) * i) / 20)
+      await page.waitForTimeout(25)
+    }
+    for (let i = 0; i < 6; i++) {
+      await page.mouse.move(to.x + (i % 2), to.y)
       await page.waitForTimeout(40)
     }
     await hold?.()
@@ -90,7 +110,7 @@ describe('browser', async () => {
     expect(problems).toEqual([])
   })
 
-  it('<SortableVirtualList> auto-scrolls while dragging near the edge', async () => {
+  it('<SortableVirtualList> auto-scrolls while dragging near the edge and drops at the indicated position', async () => {
     const { page, problems } = await open()
     const list = page.getByTestId('virtual')
     const box = (await list.boundingBox())!
@@ -105,13 +125,132 @@ describe('browser', async () => {
       await page.waitForTimeout(30)
     }
     const scrolled = await list.evaluate(el => el.scrollTop)
+    // Leave the auto-scroll zone, let the indicator settle, and remember where it points.
+    for (let i = 0; i < 8; i++) {
+      await page.mouse.move(x + (i % 2), box.y + box.height / 2 + 5)
+      await page.waitForTimeout(40)
+    }
+    const indicated = await list.locator('.nuxt-sortable-indicator').evaluate(el => ({
+      index: Number(el.parentElement!.dataset.index),
+      edge: el.getAttribute('data-edge'),
+    }))
     await page.mouse.up()
     await page.waitForTimeout(250)
     expect(scrolled).toBeGreaterThan(100)
-    const state = (await text(page, 'virtual-state'))!.split(',')
-    // Row 0 was dropped far down the list, so it is no longer among the first rows.
-    expect(state[0]).toBe('1')
-    expect(state).not.toContain('0')
+    // Row 0 moves forward: "after row i" lands at i, "before row i" at i - 1.
+    const expected = indicated.edge === 'after' ? indicated.index : indicated.index - 1
+    expect(Number(await text(page, 'virtual-zero'))).toBe(expected)
+    expect(problems).toEqual([])
+  })
+
+  it('<SortableVirtualList> drops after the last item when released in the empty space below it', async () => {
+    const { page, problems } = await open('/virtual')
+    const list = page.getByTestId('short')
+    const box = (await list.boundingBox())!
+    const last = (await list.locator('[data-index="2"]').boundingBox())!
+    let indicatorShown = false
+    await dragToPoint(page, list.locator('[data-index="0"]'), { x: box.x + 20, y: last.y + last.height + 60 }, async () => {
+      indicatorShown = await list.locator('[data-index="2"] .nuxt-sortable-indicator[data-edge="after"]').isVisible()
+    })
+    expect(indicatorShown).toBe(true)
+    expect(await text(page, 'short-state')).toBe('b,c,a')
+    expect(problems).toEqual([])
+  })
+
+  it('<SortableVirtualList> does not change the order when dropped outside the list', async () => {
+    const { page, problems } = await open('/virtual')
+    const list = page.getByTestId('short')
+    const state = (await page.getByTestId('short-state').boundingBox())!
+    await dragToPoint(page, list.locator('[data-index="0"]'), { x: state.x + 20, y: state.y + state.height + 40 })
+    expect(await text(page, 'short-state')).toBe('a,b,c')
+    expect(problems).toEqual([])
+  })
+
+  it('<SortableVirtualList> keeps rows of different heights in place after a reorder', async () => {
+    const { page, problems } = await open('/virtual')
+    const list = page.getByTestId('sized')
+    const row = (index: number) => list.locator(`[data-index="${index}"]`)
+    await dragToPoint(page, row(0), await row(2).boundingBox().then(b => ({ x: b!.x + 20, y: b!.y + b!.height - 4 })))
+    expect(await text(page, 'sized-state')).toBe('1,2,0,3,4')
+    await page.waitForTimeout(100)
+    // Each row starts where the previous one ends: no gaps or overlaps after re-measuring.
+    const boxes = await Promise.all([0, 1, 2, 3, 4].map(i => row(i).boundingBox()))
+    for (let i = 1; i < boxes.length; i++)
+      expect(Math.abs(boxes[i]!.y - (boxes[i - 1]!.y + boxes[i - 1]!.height))).toBeLessThanOrEqual(1)
+    expect(boxes.map(b => Math.round(b!.height))).toEqual([50, 70, 30, 30, 50])
+    expect(problems).toEqual([])
+  })
+
+  it('<SortableVirtualList> reorders on the horizontal axis', async () => {
+    const { page, problems } = await open('/virtual')
+    const list = page.getByTestId('horizontal')
+    const target = (await list.locator('[data-index="2"]').boundingBox())!
+    await dragToPoint(page, list.locator('[data-index="0"]'), { x: target.x + target.width - 4, y: target.y + target.height / 2 })
+    expect(await text(page, 'horizontal-state')).toBe('1,2,0,3,4')
+    expect(problems).toEqual([])
+  })
+
+  it('<SortableVirtualList> move() scrolls to the moved item and keeps the focus on it', async () => {
+    const { page, problems } = await open('/virtual')
+    const list = page.getByTestId('focus')
+    await list.locator('[data-index="0"] .to-end').focus()
+    await page.keyboard.press('Enter')
+    expect(await text(page, 'focus-state')).toBe('row-0')
+    await expect.poll(() => list.evaluate(el => el.scrollTop)).toBeGreaterThan(1000)
+    const focused = await page.evaluate(() => {
+      const el = document.activeElement
+      return { button: el?.classList.contains('to-end'), row: el?.closest('[data-index]')?.textContent?.trim() }
+    })
+    expect(focused).toEqual({ button: true, row: expect.stringContaining('row-0') })
+    expect(problems).toEqual([])
+  })
+
+  it('<SortableVirtualList> keeps the focused row rendered while it is scrolled out of view', async () => {
+    const { page, problems } = await open('/virtual')
+    const list = page.getByTestId('focus')
+    await list.locator('[data-index="1"] .to-end').focus()
+    await list.evaluate((el) => {
+      el.scrollTop = 8000
+    })
+    await page.waitForTimeout(200)
+    const focused = await page.evaluate(() => document.activeElement?.closest('[data-index]')?.getAttribute('data-index'))
+    expect(focused).toBe('1')
+    expect(problems).toEqual([])
+  })
+
+  it('<SortableVirtualList scroll-target="window"> renders rows below the content above it and follows the page scroll', async () => {
+    const { page, problems } = await open('/window')
+    const list = page.getByTestId('window')
+    const first = (await list.locator('[data-index="0"]').boundingBox())!
+    expect(Math.round(first.y)).toBe(300 + 8) // header + body margin
+    expect(await list.evaluate(el => getComputedStyle(el).overflow)).toBe('visible')
+    await page.evaluate(() => window.scrollTo(0, 300 + 8 + 500 * 40))
+    await page.waitForTimeout(200)
+    const row = (await list.locator('[data-index="500"]').boundingBox())!
+    expect(Math.abs(row.y)).toBeLessThanOrEqual(1)
+    expect(problems).toEqual([])
+  })
+
+  it('<SortableVirtualList scroll-target="window"> reorders and auto-scrolls the window', async () => {
+    const { page, problems } = await open('/window')
+    const list = page.getByTestId('window')
+    const row = (index: number) => list.locator(`[data-index="${index}"]`)
+    await drag(page, row(0), row(2), 'after')
+    expect(await text(page, 'window-state')).toBe('1,2,0,3,4')
+
+    const viewport = page.viewportSize()!
+    const source = (await row(3).boundingBox())!
+    await page.mouse.move(source.x + 20, source.y + 20)
+    await page.mouse.down()
+    await page.mouse.move(source.x + 20, source.y + 26, { steps: 4 })
+    for (let i = 0; i < 30; i++) {
+      await page.mouse.move(source.x + 20 + (i % 2), viewport.height - 4)
+      await page.waitForTimeout(30)
+    }
+    const scrolled = await page.evaluate(() => window.scrollY)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    expect(scrolled).toBeGreaterThan(100)
     expect(problems).toEqual([])
   })
 })

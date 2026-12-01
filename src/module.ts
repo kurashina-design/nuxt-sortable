@@ -1,4 +1,4 @@
-import { addComponent, addImports, createResolver, defineNuxtModule, tryResolveModule, useLogger } from '@nuxt/kit'
+import { addComponent, addImports, createResolver, defineNuxtModule, tryResolveModule } from '@nuxt/kit'
 import type { SortableDefaults } from './runtime/core/types'
 
 export type {
@@ -94,17 +94,16 @@ export default defineNuxtModule<ModuleOptions>({
           missing.push(id)
       }
       if (missing.length) {
-        useLogger('nuxt-sortable').error(
-          `\`sortable.virtual\` is enabled but these packages are not installed: ${missing.join(', ')}.\n`
+        // Fail the build: an app that uses <SortableVirtualList> would otherwise break only at runtime.
+        throw new Error(
+          `[nuxt-sortable] \`sortable.virtual\` is enabled but these packages are not installed: ${missing.join(', ')}.\n`
           + `Install them with: npx nypm add ${missing.join(' ')}`,
         )
       }
-      else {
-        addComponent({
-          name: 'SortableVirtualList',
-          filePath: resolver.resolve('./runtime/components/SortableVirtualList.vue'),
-        })
-      }
+      addComponent({
+        name: 'SortableVirtualList',
+        filePath: resolver.resolve('./runtime/components/SortableVirtualList.vue'),
+      })
     }
   },
 })

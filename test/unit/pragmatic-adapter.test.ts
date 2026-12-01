@@ -22,6 +22,8 @@ function createContext(container: HTMLElement, options: UseSortableOptions<unkno
     container,
     getItems: () => Array.from(container.querySelectorAll<HTMLElement>(':scope > [data-index]')),
     getIndex: el => (el.parentElement === container ? Number(el.dataset.index) : -1),
+    // Rows 10..13 are rendered; the data has more rows after them.
+    getCount: () => 20,
     canDrag: () => true,
     options: resolveOptions(undefined, options, false),
     emit,
@@ -34,12 +36,13 @@ const row = (container: HTMLElement, index: number) => container.querySelector<H
 const flushObserver = () => new Promise(resolve => setTimeout(resolve, 0))
 
 describe('Pragmatic adapter', () => {
-  it('registers every rendered item as a draggable and a drop target', () => {
+  it('registers every rendered item as a draggable and a drop target, plus the list itself', () => {
     const fake = createFakePragmatic()
     const container = createVirtualContainer()
     createPragmaticInstance(fake.api, createContext(container).ctx)
     expect(fake.draggables.size).toBe(4)
-    expect(fake.dropTargets.size).toBe(4)
+    expect(fake.dropTargets.size).toBe(5)
+    expect(fake.dropTargetOf(container)).toBeDefined()
   })
 
   it('reports data indices (not DOM positions) and never moves DOM nodes', () => {
@@ -96,6 +99,52 @@ describe('Pragmatic adapter', () => {
     expect(emit.over).toHaveBeenLastCalledWith(null, null)
     expect(emit.cancel).toHaveBeenCalledTimes(1)
     expect(emit.drop).not.toHaveBeenCalled()
+  })
+
+  it('drops after the last item when released in the empty space below it', () => {
+    const fake = createFakePragmatic()
+    const container = createVirtualContainer()
+    const { ctx, emit } = createContext(container, {}, { getCount: () => 14 })
+    createPragmaticInstance(fake.api, ctx)
+    row(container, 13).getBoundingClientRect = () => ({ top: 60, bottom: 80, left: 0, right: 100 }) as DOMRect
+
+    fake.drag(row(container, 10), container, 'bottom', { clientY: 150 })
+    expect(emit.over).toHaveBeenLastCalledWith(13, { index: 13, edge: 'after' })
+    expect(emit.drop).toHaveBeenLastCalledWith(10, 13)
+    expect(emit.cancel).not.toHaveBeenCalled()
+  })
+
+  it('drops before the first item when released in the space before it (horizontal)', () => {
+    const fake = createFakePragmatic()
+    const container = createVirtualContainer([0, 1, 2])
+    const { ctx, emit } = createContext(container, { axis: 'horizontal' }, { getCount: () => 3 })
+    createPragmaticInstance(fake.api, ctx)
+    row(container, 0).getBoundingClientRect = () => ({ top: 0, bottom: 20, left: 40, right: 80 }) as DOMRect
+
+    fake.drag(row(container, 2), container, 'left', { clientX: 10 })
+    expect(emit.drop).toHaveBeenLastCalledWith(2, 0)
+  })
+
+  it('keeps the last destination while the pointer crosses the space between items', () => {
+    const fake = createFakePragmatic()
+    const container = createVirtualContainer()
+    const { ctx, emit } = createContext(container)
+    createPragmaticInstance(fake.api, ctx)
+    fake.dragPath(row(container, 10), [
+      { target: row(container, 12), edge: 'bottom' },
+      { target: container, input: { clientY: 5 } },
+    ])
+    expect(emit.over).toHaveBeenLastCalledWith(12, { index: 12, edge: 'after' })
+    expect(emit.drop).toHaveBeenLastCalledWith(10, 12)
+  })
+
+  it('cancels when released over the list before reaching any item', () => {
+    const fake = createFakePragmatic()
+    const container = createVirtualContainer()
+    const { ctx, emit } = createContext(container)
+    createPragmaticInstance(fake.api, ctx)
+    fake.drag(row(container, 10), container, 'bottom', { clientY: 5 })
+    expect(emit.cancel).toHaveBeenCalledTimes(1)
   })
 
   it('ignores drags that belong to another list', () => {

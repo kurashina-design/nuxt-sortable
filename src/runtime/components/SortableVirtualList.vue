@@ -1,13 +1,16 @@
 <script setup lang="ts" generic="T">
-import { computed, useTemplateRef } from 'vue'
-import { defaultRangeExtractor, useVirtualizer } from '@tanstack/vue-virtual'
-import type { Range } from '@tanstack/vue-virtual'
+import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
+import type { Ref } from 'vue'
+import { defaultRangeExtractor, useVirtualizer, useWindowVirtualizer } from '@tanstack/vue-virtual'
+import type { Range, Virtualizer } from '@tanstack/vue-virtual'
 import type {
   SortableListEmits,
   SortableListExposed,
   SortableListSlotProps,
   SortableVirtualListProps,
 } from '../core/types'
+import { captureFocus } from '../core/focus'
+import { isIndex } from '../core/list'
 import { createVirtualSortable } from '../internal/engines-virtual'
 
 const props = withDefaults(defineProps<SortableVirtualListProps<T>>(), {
@@ -19,6 +22,7 @@ const props = withDefaults(defineProps<SortableVirtualListProps<T>>(), {
   animation: undefined,
   estimateSize: 48,
   overscan: 5,
+  scrollTarget: 'self',
 })
 const emit = defineEmits<SortableListEmits<T>>()
 defineSlots<{
@@ -34,13 +38,16 @@ const INDEX_ATTRIBUTE = 'data-index'
 const scrollEl = useTemplateRef<HTMLElement>('scroll')
 const listEl = useTemplateRef<HTMLElement>('list')
 const horizontal = computed(() => props.axis === 'horizontal')
+// Read once: the virtualizer for the window and the one for an element cannot be swapped later.
+const windowScroll = props.scrollTarget === 'window'
 
 const useVirtualSortable = createVirtualSortable({
   indexAttribute: INDEX_ATTRIBUTE,
-  getScrollElement: () => scrollEl.value,
+  // With window scrolling, the engine auto-scrolls the window (it always does) and no element.
+  getScrollElement: () => (windowScroll ? null : scrollEl.value),
 })
 
-const { isDragging, activeIndex, overIndex, indicator, move } = useVirtualSortable(listEl, model, {
+const { isDragging, activeIndex, overIndex, indicator, move: moveItem } = useVirtualSortable(listEl, model, {
   handle: props.handle,
   ignore: props.ignore,
   canDrag: props.canDrag,
@@ -55,27 +62,119 @@ const { isDragging, activeIndex, overIndex, indicator, move } = useVirtualSortab
   onEnd: e => emit('end', e),
 })
 
-const virtualizer = useVirtualizer(computed(() => ({
+// The item that holds keyboard focus stays rendered, so scrolling never drops the focus.
+// Tracked by key, so the index follows the item when the list is reordered.
+const focusedKey = ref<PropertyKey | null>(null)
+const focusedIndex = computed(() => {
+  const key = focusedKey.value
+  return key === null ? -1 : model.value.findIndex(item => props.getKey(item) === key)
+})
+
+function rowOf(el: EventTarget | null): HTMLElement | null {
+  const row = el instanceof Element ? el.closest<HTMLElement>(`[${INDEX_ATTRIBUTE}]`) : null
+  return row && row.parentElement === listEl.value ? row : null
+}
+
+function onFocusin(event: FocusEvent) {
+  const index = Number(rowOf(event.target)?.getAttribute(INDEX_ATTRIBUTE))
+  const item = model.value[index]
+  focusedKey.value = Number.isInteger(index) && item !== undefined ? props.getKey(item) : null
+}
+
+function onFocusout(event: FocusEvent) {
+  if (!rowOf(event.relatedTarget))
+    focusedKey.value = null
+}
+
+const renderedRow = (index: number) =>
+  listEl.value?.querySelector<HTMLElement>(`:scope > [${INDEX_ATTRIBUTE}="${index}"]`) ?? null
+
+/** Like a drop, then scrolls the moved item into view and keeps the focus on it. */
+function move(from: number, to: number) {
+  // `model` only changes after the parent re-renders, so validate the indices up front.
+  if (from === to || !isIndex(model.value, from) || !isIndex(model.value, to))
+    return
+  const restoreFocus = captureFocus(renderedRow(from))
+  moveItem(from, to)
+  nextTick(() => {
+    reveal(to)
+    restoreFocus?.(renderedRow(to))
+  })
+}
+
+// With window scrolling, the distance from the top (or left) of the page to the list.
+const scrollMargin = ref(0)
+
+function updateScrollMargin() {
+  const el = listEl.value
+  if (!windowScroll || !el)
+    return
+  const rect = el.getBoundingClientRect()
+  scrollMargin.value = horizontal.value ? rect.left + window.scrollX : rect.top + window.scrollY
+}
+
+// The server renders no rows (there is no viewport). Render none until mounted, so hydration matches,
+// even though the window virtualizer already knows the viewport during hydration.
+const mounted = ref(false)
+let resizeObserver: ResizeObserver | undefined
+onMounted(() => {
+  mounted.value = true
+  if (!windowScroll)
+    return
+  updateScrollMargin()
+  // Content above the list can change its height and move the list.
+  resizeObserver = new ResizeObserver(updateScrollMargin)
+  resizeObserver.observe(document.body)
+})
+onUnmounted(() => resizeObserver?.disconnect())
+
+const virtualizerOptions = computed(() => ({
   count: model.value.length,
-  getScrollElement: () => scrollEl.value,
   estimateSize: (index: number) => typeof props.estimateSize === 'function' ? props.estimateSize(index) : props.estimateSize,
   overscan: props.overscan,
   horizontal: horizontal.value,
+  scrollMargin: scrollMargin.value,
   getItemKey: (index: number) => props.getKey(model.value[index] as T) as string | number,
-  // Keep the dragged item rendered while it is scrolled out of view.
+  // Keep the dragged item and the focused item rendered while they are scrolled out of view.
   rangeExtractor: (range: Range) => {
     const indexes = defaultRangeExtractor(range)
-    const active = activeIndex.value
-    if (active !== null && !indexes.includes(active))
-      return [...indexes, active].sort((a, b) => a - b)
-    return indexes
+    const extra = [activeIndex.value ?? -1, focusedIndex.value]
+      .filter(index => index >= 0 && index < range.count && !indexes.includes(index))
+    return extra.length ? [...new Set([...indexes, ...extra])].sort((a, b) => a - b) : indexes
   },
-})))
+}))
+
+const virtualizer = (windowScroll
+  ? useWindowVirtualizer(virtualizerOptions)
+  : useVirtualizer(computed(() => ({ ...virtualizerOptions.value, getScrollElement: () => scrollEl.value })))
+) as Ref<Virtualizer<Element | Window, Element>>
+
+/**
+ * Scrolls just enough to show the item at `index`. Unlike `scrollToIndex(index, { align: 'auto' })`,
+ * this never scrolls past the list: for the last item, TanStack aligns to the end of the scroll range,
+ * which with `scrollTarget: 'window'` is the bottom of the page.
+ */
+function reveal(index: number) {
+  const v = virtualizer.value
+  const item = v.measurementsCache[index]
+  if (!item || !v.scrollRect)
+    return
+  const current = v.scrollOffset ?? 0
+  const viewport = horizontal.value ? v.scrollRect.width : v.scrollRect.height
+  if (item.start < current)
+    v.scrollToOffset(item.start)
+  else if (item.end > current + viewport)
+    v.scrollToOffset(item.end - viewport)
+}
+
+const virtualRows = computed(() => (mounted.value ? virtualizer.value.getVirtualItems() : []))
 
 const sizeProp = computed(() => (horizontal.value ? 'width' : 'height'))
 const crossProp = computed(() => (horizontal.value ? 'height' : 'width'))
 
 function itemStyle(start: number) {
+  // Item positions include the scroll margin; the list element starts at it.
+  start -= scrollMargin.value
   return {
     position: 'absolute' as const,
     top: 0,
@@ -113,7 +212,7 @@ defineExpose<SortableListExposed & { scrollToIndex: (index: number) => void }>({
   <div
     ref="scroll"
     class="nuxt-sortable-virtual"
-    :style="{ overflow: 'auto' }"
+    :style="windowScroll ? undefined : { overflow: 'auto' }"
     :data-dragging="isDragging || undefined"
   >
     <component
@@ -121,10 +220,12 @@ defineExpose<SortableListExposed & { scrollToIndex: (index: number) => void }>({
       ref="list"
       class="nuxt-sortable-list"
       :style="{ position: 'relative', [sizeProp]: `${virtualizer.getTotalSize()}px`, [crossProp]: '100%' }"
+      @focusin="onFocusin"
+      @focusout="onFocusout"
     >
       <component
         :is="itemTag"
-        v-for="row in virtualizer.getVirtualItems()"
+        v-for="row in virtualRows"
         :key="row.key"
         :ref="measure"
         class="nuxt-sortable-item"
