@@ -1,0 +1,100 @@
+{
+  "nav": {
+    "docs": "Docs",
+    "examples": "Examples",
+    "github": "GitHub repository",
+    "language": "日本語",
+    "languageLabel": "Switch to Japanese"
+  },
+  "hero": {
+    "badge": "Nuxt 4 module · MIT",
+    "title": "Sortable lists for Nuxt",
+    "description": "Drag-and-drop reordering that is SSR-safe, auto-imported and fully typed. Bind an array with v-model, drag, and Vue re-renders. Includes a virtual list for tens of thousands of items.",
+    "examples": "Browse the examples",
+    "start": "Get started",
+    "demoHint": "Drag the items and watch steps change below."
+  },
+  "features": {
+    "title": "What it does",
+    "ssr": {
+      "title": "SSR-safe",
+      "description": "No ClientOnly wrapper needed. The list is server-rendered, and drag engines load only in the browser after mount."
+    },
+    "vmodel": {
+      "title": "Works with v-model",
+      "description": "A drop assigns a reordered copy of your array, so v-model and defineModel() just work. Vue stays in charge of the DOM."
+    },
+    "virtual": {
+      "title": "Virtual scrolling",
+      "description": "SortableVirtualList renders only visible rows and auto-scrolls while dragging. It is opt-in, so its packages are never bundled otherwise."
+    },
+    "types": {
+      "title": "Fully typed",
+      "description": "The slot item type is inferred from v-model. Events carry the item and both indices."
+    },
+    "engine": {
+      "title": "Engine-agnostic API",
+      "description": "Options and events never expose the underlying drag engine, so engines can be replaced without redesigning your code."
+    },
+    "autoImport": {
+      "title": "Auto-imported",
+      "description": "SortableList, SortableVirtualList and useSortable are available everywhere. Set shared defaults in nuxt.config."
+    }
+  },
+  "home": {
+    "examples": {
+      "title": "Try the sort you need",
+      "description": "Every example runs on this page with its full source. Next to each demo, the variables of its source update live, so you can see exactly how the data changes.",
+      "link": "All examples",
+      "count": "{count} examples"
+    }
+  },
+  "install": {
+    "title": "Install"
+  },
+  "examples": {
+    "title": "Examples",
+    "description": "Live demos with their full source. Drag them and watch the variables change next to each demo.",
+    "tryIt": "Try it",
+    "source": "Source",
+    "categories": {
+      "basics": "Basics",
+      "control": "Controlling the drag",
+      "state": "State and saving",
+      "accessibility": "Accessibility",
+      "composable": "Composable",
+      "virtual": "Virtual lists",
+      "limits": "Not supported yet"
+    },
+    "categoryDescriptions": {
+      "basics": "Lists, rows, grids and tables.",
+      "control": "Handles, locked items, inputs, disabling and touch.",
+      "state": "Saving the order, adding and removing items, and drag styles.",
+      "accessibility": "Reordering without a pointer.",
+      "composable": "useSortable for markup you render yourself.",
+      "virtual": "Tens of thousands of items with SortableVirtualList.",
+      "limits": "What the module does not do yet, and what to use instead."
+    }
+  },
+  "demo": {
+    "state": "Variables, live",
+    "events": "Events",
+    "items": "{count} items",
+    "changes": "changed {count}×",
+    "more": "{count} more"
+  },
+  "docs": {
+    "toc": "On this page"
+  },
+  "footer": {
+    "copyright": "© 2026 Tomohiro Kaneda (Kurashina Design). Released under the MIT License.",
+    "builtWith": "Built with {nuxt}, {ui}, and {content}.",
+    "by": "An open-source project by"
+  },
+  "notFound": "Page not found",
+  "brand": {
+    "title": "About Kurashina Design",
+    "description": "nuxt-sortable is an open-source project by Kurashina Design, whose brand concept is 「暮らし + いいな」.",
+    "link": "Kurashina Design on GitHub"
+  }
+}

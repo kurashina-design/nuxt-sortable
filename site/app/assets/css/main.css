@@ -1,0 +1,47 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+@source "../../../content/**/*";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Hiragino Sans",
+    "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif;
+}
+
+:lang(ja) {
+  line-break: strict;
+}
+
+/* Keep the label column of documentation tables readable on narrow screens. */
+main table th:first-child,
+main table td:first-child {
+  min-width: 7rem;
+}
+
+/* Shared look of the example demos. Examples keep their own markup minimal. */
+.demo-item {
+  @apply flex items-center gap-3 rounded-md border border-default bg-default px-3 py-2 text-sm select-none;
+}
+.demo-item[data-locked] {
+  @apply bg-elevated text-muted;
+}
+.demo-handle {
+  @apply cursor-grab text-dimmed hover:text-highlighted touch-none;
+}
+.nuxt-sortable-item[data-active] .demo-item,
+.demo-item.is-active {
+  @apply border-primary ring-2 ring-primary/30;
+}
+
+/* A value in the live variables panel that just changed. */
+@keyframes demo-changed {
+  from {
+    background-color: color-mix(in oklab, var(--ui-primary) 30%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+.demo-changed {
+  animation: demo-changed 1.5s ease-out;
+}

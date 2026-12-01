@@ -1,0 +1,100 @@
+{
+  "nav": {
+    "docs": "ドキュメント",
+    "examples": "使用例",
+    "github": "GitHub リポジトリ",
+    "language": "English",
+    "languageLabel": "英語に切り替える"
+  },
+  "hero": {
+    "badge": "Nuxt 4 モジュール · MIT",
+    "title": "Nuxt のための並べ替えリスト",
+    "description": "ドラッグ＆ドロップで並べ替えるリストを、SSR でも安全に、自動インポートと型付きで使えます。配列を v-model でつなぎ、ドラッグすれば Vue が描き直します。数万件を扱える仮想リストも入っています。",
+    "examples": "使用例を見る",
+    "start": "はじめる",
+    "demoHint": "項目をドラッグすると、下の steps の値が変わります。"
+  },
+  "features": {
+    "title": "できること",
+    "ssr": {
+      "title": "SSR で安全",
+      "description": "ClientOnly で包む必要はありません。リストはサーバーで描画され、ドラッグのエンジンはマウント後にブラウザーでだけ読み込まれます。"
+    },
+    "vmodel": {
+      "title": "v-model で使える",
+      "description": "ドロップすると、並べ替えた配列のコピーを代入します。v-model や defineModel() はそのまま動き、DOM は Vue が管理します。"
+    },
+    "virtual": {
+      "title": "仮想スクロール",
+      "description": "SortableVirtualList は見えている行だけを描画し、ドラッグ中は自動でスクロールします。有効にしたときだけ使うので、使わなければ関係するパッケージはバンドルされません。"
+    },
+    "types": {
+      "title": "型付き",
+      "description": "スロットの項目の型は v-model から推論されます。イベントには項目と前後の位置が入ります。"
+    },
+    "engine": {
+      "title": "エンジンに依存しない API",
+      "description": "オプションやイベントに、内部のドラッグのエンジンは出てきません。エンジンを入れ替えても、コードを作り直す必要はありません。"
+    },
+    "autoImport": {
+      "title": "自動インポート",
+      "description": "SortableList、SortableVirtualList、useSortable はどこでも使えます。共通の既定値は nuxt.config で決められます。"
+    }
+  },
+  "home": {
+    "examples": {
+      "title": "必要な並べ替えを試す",
+      "description": "どの使用例も、このページの上で動き、ソースコード全体を見られます。デモの横には、ソースコードの変数の今の値が表示され、データがどう変わるかをそのまま確かめられます。",
+      "link": "すべての使用例",
+      "count": "{count} 件"
+    }
+  },
+  "install": {
+    "title": "インストール"
+  },
+  "examples": {
+    "title": "使用例",
+    "description": "動くデモとソースコード全体です。ドラッグすると、デモの横で変数の値が変わるのを見られます。",
+    "tryIt": "試す",
+    "source": "ソースコード",
+    "categories": {
+      "basics": "基本",
+      "control": "ドラッグの制御",
+      "state": "状態と保存",
+      "accessibility": "アクセシビリティ",
+      "composable": "コンポーザブル",
+      "virtual": "仮想リスト",
+      "limits": "まだできないこと"
+    },
+    "categoryDescriptions": {
+      "basics": "リスト、横並び、グリッド、表。",
+      "control": "ハンドル、固定する項目、入力欄、無効化、タッチ。",
+      "state": "順番の保存、項目の追加と削除、ドラッグ中の見た目。",
+      "accessibility": "ポインターを使わない並べ替え。",
+      "composable": "自分で描画するマークアップに useSortable を使う。",
+      "virtual": "SortableVirtualList で数万件を扱う。",
+      "limits": "まだ対応していないことと、その代わりの方法。"
+    }
+  },
+  "demo": {
+    "state": "変数の今の値",
+    "events": "イベント",
+    "items": "{count} 件",
+    "changes": "{count} 回変化",
+    "more": "ほか {count} 件"
+  },
+  "docs": {
+    "toc": "このページの内容"
+  },
+  "footer": {
+    "copyright": "© 2026 Tomohiro Kaneda (Kurashina Design). ソースコードはMITライセンスです。",
+    "builtWith": "このサイトは{nuxt}、{ui}、{content}で作っています。",
+    "by": "開発："
+  },
+  "notFound": "ページが見つかりません",
+  "brand": {
+    "title": "Kurashina Designについて",
+    "description": "nuxt-sortableは、「暮らし + いいな」をブランドコンセプトとするKurashina Designが開発しているオープンソースプロジェクトです。",
+    "link": "GitHubのKurashina Design"
+  }
+}

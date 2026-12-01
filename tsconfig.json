@@ -4,6 +4,8 @@
     "dist",
     "node_modules",
     "playground",
+    // The site is a separate Nuxt app with its own generated types.
+    "site",
     // Fixtures are separate Nuxt apps with their own generated types.
     "test/fixtures",
   ]

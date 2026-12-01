@@ -1,0 +1,33 @@
+<template>
+  <svg
+    viewBox="0 0 64 64"
+    aria-hidden="true"
+  >
+    <rect
+      x="8"
+      y="8"
+      width="48"
+      height="12"
+      rx="4"
+      fill="var(--ui-primary)"
+    />
+    <rect
+      x="14"
+      y="26"
+      width="44"
+      height="12"
+      rx="4"
+      fill="none"
+      stroke="var(--ui-primary)"
+      stroke-width="4"
+    />
+    <rect
+      x="8"
+      y="44"
+      width="48"
+      height="12"
+      rx="4"
+      fill="var(--ui-primary)"
+    />
+  </svg>
+</template>

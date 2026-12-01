@@ -16,6 +16,7 @@ A maintained alternative to the abandoned Vue.Draggable / vue.draggable.next, bu
 - **SSR-safe**: no `<ClientOnly>` needed. Drag engines are only loaded and created on the client after mount, and destroyed on unmount.
 - **Components and a composable**: `<SortableList>`, `<SortableVirtualList>` and `useSortable`, all auto-imported.
 - **Virtual scrolling**: `<SortableVirtualList>` sorts lists with tens of thousands of items and auto-scrolls while dragging. It is opt-in.
+- **Keyboard sorting**: pick up, move and drop items with the keyboard, with screen reader announcements. Opt-in with `keyboard`.
 - **One API**: both components share the same props, events, slots and exposed methods.
 - **Works with `v-model`**: the bound array is replaced with a reordered copy, so `defineModel()` and `v-model` just work.
 - **Vue stays in charge of the DOM**: engines only report *what moved where*. The module updates your array, and Vue re-renders.
@@ -44,7 +45,7 @@ export default defineNuxtConfig({
 })
 ```
 
-## `<SortableList>`
+## Usage
 
 ```vue
 <script setup lang="ts">
@@ -59,194 +60,27 @@ const tasks = ref([
   <SortableList
     v-model="tasks"
     :get-key="task => task.id"
-    handle=".handle"
     @reorder="({ item, oldIndex, newIndex }) => save(item, newIndex)"
   >
-    <template #default="{ item, isActive }">
-      <div :class="{ dragging: isActive }">
-        <span class="handle">⠿</span> {{ item.title }}
-      </div>
+    <template #default="{ item }">
+      <div>{{ item.title }}</div>
     </template>
   </SortableList>
 </template>
 ```
 
-## `<SortableVirtualList>`
+## Documentation and examples
 
-For long lists. Only the visible items are rendered. Give the component a fixed height (it is the scroll container).
+**[nuxt-sortable.kurashina.jp](https://nuxt-sortable.kurashina.jp)** (English and Japanese)
 
-1. Install the optional dependencies:
+- [Examples](https://nuxt-sortable.kurashina.jp/examples): live demos with their full source. Handles, grids, tables, inputs, saving to a server, keyboard reordering, virtual lists with 10,000 rows, and more.
+- [Components](https://nuxt-sortable.kurashina.jp/docs/components): props, events, slots and exposed methods of `<SortableList>` and `<SortableVirtualList>`.
+- [useSortable](https://nuxt-sortable.kurashina.jp/docs/composable): the composable for your own markup.
+- [Virtual list](https://nuxt-sortable.kurashina.jp/docs/virtual-list): setup of the opt-in `<SortableVirtualList>`.
+- [Engines and options](https://nuxt-sortable.kurashina.jp/docs/engines): best-effort options and `engineOptions`.
+- [Scope and limitations](https://nuxt-sortable.kurashina.jp/docs/limitations): what is supported, planned and out of scope.
 
-   ```bash
-   npm install @atlaskit/pragmatic-drag-and-drop @atlaskit/pragmatic-drag-and-drop-hitbox @atlaskit/pragmatic-drag-and-drop-auto-scroll @tanstack/vue-virtual
-   ```
-
-2. Enable it:
-
-   ```ts
-   // nuxt.config.ts
-   export default defineNuxtConfig({
-     modules: ['@kurashina-design/nuxt-sortable'],
-     sortable: {
-       virtual: true,
-     },
-   })
-   ```
-
-3. Use it like `<SortableList>`:
-
-   ```vue
-   <SortableVirtualList
-     v-model="rows"
-     :get-key="row => row.id"
-     :estimate-size="40"
-     handle=".handle"
-     style="height: 480px"
-   >
-     <template #default="{ item }">
-       <div><span class="handle">⠿</span> {{ item.label }}</div>
-     </template>
-   </SortableVirtualList>
-   ```
-
-While dragging, a drop indicator line shows where the item will land, instead of moving items live. Customize it with the `indicator` slot:
-
-```vue
-<template #indicator="{ edge }">
-  <div :class="['my-indicator', edge]" />
-</template>
-```
-
-When `virtual` is not enabled, the optional packages are never imported or bundled.
-
-### Component API
-
-Both components accept the same props, emit the same events, and expose the same methods.
-
-| Prop | Type | Description |
-|---|---|---|
-| `v-model` | `T[]` | **Required.** The array to sort. |
-| `get-key` | `(item: T) => PropertyKey` | **Required.** A stable identity for each item, used as the `v-for` key. |
-| `tag` / `item-tag` | `string` | Tags of the list and of each item wrapper. Default: `'div'`. |
-| `handle` | `string` | Drag handle selector inside each item. Default: the whole item. |
-| `ignore` | `string` | Elements inside an item that never start a drag (e.g. `'input, button'`). |
-| `can-drag` | `({ item, index }) => boolean` | Return `false` to make an item non-draggable. |
-| `disabled` | `boolean` | Disable sorting. |
-| `axis` | `'vertical' \| 'horizontal'` | Layout direction. |
-| `activation` | `{ delay?, tolerance?, distance?, touchOnly? }` | When a drag starts. *Best-effort*. |
-| `animation` | `number \| false` | Reorder animation in ms. *Best-effort*. |
-| `engine-options` | `Record<string, unknown>` | ⚠️ See [Engine-specific options](#engine-specific-options). |
-| `estimate-size` | `number \| (index) => number` | `<SortableVirtualList>` only. Estimated item size in px. Default: `48`. |
-| `overscan` | `number` | `<SortableVirtualList>` only. Items rendered outside the viewport. Default: `5`. |
-
-| Event | Payload |
-|---|---|
-| `start` | `{ item, index }` |
-| `reorder` | `{ item, oldIndex, newIndex }`. The array was reordered. |
-| `end` | `{ item, oldIndex, newIndex, canceled }`. A drag finished, whether or not the order changed. |
-
-| Slot | Props |
-|---|---|
-| `default` | `{ item, index, isActive, isDragging }` |
-| `indicator` | `{ edge: 'before' \| 'after' }`. Used by `<SortableVirtualList>`. `<SortableList>` accepts it but moves items live. |
-
-Exposed via template ref: `isDragging`, `activeIndex`, `overIndex`, `move(from, to)`. `<SortableVirtualList>` also exposes `scrollToIndex(index)`.
-
-## `useSortable(target, list, options?)`
-
-A lower-level composable for regular (non-virtual) lists, when you want to render the list yourself.
-
-```vue
-<script setup lang="ts">
-const tasks = defineModel<Task[]>({ required: true })
-const listEl = useTemplateRef<HTMLElement>('list')
-const { activeIndex, move } = useSortable(listEl, tasks, { handle: '.handle' })
-</script>
-
-<template>
-  <ul ref="list">
-    <li v-for="(task, index) in tasks" :key="task.id" :class="{ dragging: index === activeIndex }">
-      <span class="handle">⠿</span> {{ task.title }}
-      <button @click="move(index, index - 1)">Move up</button>
-    </li>
-  </ul>
-</template>
-```
-
-Each direct child of the container must correspond to one array item, in the same order. Use a stable `:key`, not the index.
-
-Options are the component props above (camelCase), plus:
-
-| Option | Type | Description |
-|---|---|---|
-| `itemSelector` | `string` | Only direct children that match are sortable. Default: all direct children. |
-| `getKey` | `(item) => PropertyKey` | Optional for the composable. |
-| `immediate` | `boolean` | Start after mount. Default: `true`. If `false`, call `start()` yourself. |
-| `onStart` / `onReorder` / `onEnd` | callbacks | Same payloads as the component events. |
-
-Returns `isDragging`, `activeIndex`, `overIndex`, `move(from, to)`, `start()`, `stop()`.
-
-## Global defaults
-
-```ts
-// nuxt.config.ts
-export default defineNuxtConfig({
-  modules: ['@kurashina-design/nuxt-sortable'],
-  sortable: {
-    defaults: {
-      animation: 150,
-      handle: '.handle',
-    },
-    // autoImport: false,   // don't auto-import useSortable
-    // components: false,   // don't register <SortableList>
-    // virtual: true,       // register <SortableVirtualList>
-  },
-})
-```
-
-Defaults are exposed through `runtimeConfig.public.sortable` and apply wherever the engine supports them. Options passed directly take precedence.
-
-## Best-effort options
-
-Some options depend on what the engine can do. When you pass an unsupported option directly, it is ignored with a one-time warning in development.
-
-| Option | `<SortableList>` / `useSortable` | `<SortableVirtualList>` |
-|---|---|---|
-| `activation.delay` | ✅ | ❌ (browser-controlled) |
-| `activation.tolerance` | ✅ | ❌ |
-| `activation.touchOnly` | ✅ | ❌ |
-| `activation.distance` | ❌ | ❌ |
-| `animation` | ✅ | ❌ (uses a drop indicator) |
-
-## Engine-specific options
-
-`<SortableList>` and `useSortable` currently use [SortableJS](https://github.com/SortableJS/Sortable). `<SortableVirtualList>` uses [Pragmatic drag and drop](https://atlassian.design/components/pragmatic-drag-and-drop) with [TanStack Virtual](https://tanstack.com/virtual). `engineOptions` is passed to SortableJS as-is:
-
-```vue
-<SortableList v-model="items" :get-key="i => i.id" :engine-options="{ forceFallback: true }" />
-```
-
-> [!WARNING]
-> `engineOptions` is **engine-specific and not covered by semver**. It may stop working when an engine changes. Replacing an engine is always a major release with a migration guide.
-
-## Scope and limitations
-
-Supported today:
-
-- Reordering within a single list, with `v-model`
-- Virtual scrolling (`<SortableVirtualList>`, vertical or horizontal)
-
-Not supported yet (planned):
-
-- Moving items between lists, cloning
-- `v-sortable` directive
-- Multi-drag, swap
-
-Out of scope for now:
-
-- **Deeply nested structures** (trees).
-- **Keyboard dragging**: neither engine supports it. Use `move()` for accessible alternatives, such as move up/down buttons.
-- **Server-rendered rows in `<SortableVirtualList>`**: the server renders the scroll container at its full size, and rows appear after hydration.
+The site's source is in [`site/`](./site).
 
 ## Contribution
 
@@ -259,7 +93,8 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md).
   corepack enable
   yarn install
   yarn dev:prepare
-  yarn dev          # playground
+  yarn dev          # playground at http://localhost:4500
+  yarn site:dev     # documentation site at http://localhost:4510
   yarn lint
   yarn test
   yarn test:types

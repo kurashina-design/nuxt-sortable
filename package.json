@@ -39,17 +39,21 @@
   },
   "packageManager": "yarn@4.18.1",
   "workspaces": [
-    "playground"
+    "playground",
+    "site"
   ],
   "scripts": {
     "prepack": "nuxt-module-build build",
     "dev": "yarn dev:prepare && nuxt dev playground",
     "dev:build": "nuxt build playground",
-    "dev:prepare": "nuxt-module-build build --stub && nuxt-module-build prepare && nuxt prepare playground",
+    "dev:prepare": "nuxt-module-build build --stub && nuxt-module-build prepare && nuxt prepare playground && nuxt prepare site",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest watch",
-    "test:types": "vue-tsc --noEmit && cd playground && vue-tsc --noEmit",
+    "site:dev": "yarn dev:prepare && yarn workspace nuxt-sortable-site dev",
+    "site:generate": "yarn dev:prepare && yarn workspace nuxt-sortable-site generate",
+    "site:preview": "yarn workspace nuxt-sortable-site preview",
+    "test:types": "vue-tsc --noEmit && cd playground && vue-tsc --noEmit && cd ../site && vue-tsc --build --noEmit",
     "release": "yarn lint && yarn test:types && yarn test && changelogen --release --push"
   },
   "dependencies": {

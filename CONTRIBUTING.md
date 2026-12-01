@@ -26,6 +26,17 @@ yarn dev:prepare
 yarn dev          # playground at http://localhost:4500
 ```
 
+The documentation site lives in `site/` and uses the module from this repository:
+
+```bash
+yarn site:dev       # http://localhost:4510
+yarn site:generate  # static build in site/.output/public
+yarn site:preview   # serve the static build at http://localhost:4520
+```
+
+Each example is one file in `site/app/examples/`, and its page text is in `site/content/{en,ja}/examples/`.
+Update the English and Japanese pages together.
+
 Browser tests (`test/e2e/browser.test.ts`) drag with real mouse input in Chromium. Install it once:
 
 ```bash

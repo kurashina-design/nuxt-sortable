@@ -12,12 +12,14 @@ export default createConfigForNuxt({
   dirs: {
     src: [
       './playground',
+      './site/app',
     ],
   },
 })
   .append({
-    // Fixture pages are named after their route.
-    files: ['test/fixtures/**/pages/**/*.vue'],
+    // Each example is a single-file demo named after its page (e.g. `grid.vue`). Fixture pages are
+    // named after their route. are named after their route.
+    files: ['site/app/examples/**/*.vue', 'test/fixtures/**/pages/**/*.vue'],
     rules: {
       'vue/multi-word-component-names': 'off',
     },
