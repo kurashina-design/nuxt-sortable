@@ -312,4 +312,46 @@ describe('browser', async () => {
     expect(focused.bottom).toBeLessThanOrEqual(focused.viewport + 1)
     expect(problems).toEqual([])
   })
+
+  it('<SortableVirtualList :columns> lays out rows of items, as tall as their tallest item', async () => {
+    const { page, problems } = await open('/grid')
+    const list = page.getByTestId('grid')
+    const box = (i: number) => list.locator(`[data-index="${i}"]`).boundingBox().then(b => b!)
+    const row0 = await Promise.all([0, 1, 2, 3].map(box))
+    const row1 = await Promise.all([4, 5].map(box))
+    expect(new Set(row0.map(b => Math.round(b.y))).size).toBe(1)
+    expect(row0.map(b => Math.round(b.width))).toEqual([104, 104, 104, 104]) // (440 - 3 * 8) / 4
+    expect(Math.round(row0[1]!.x - row0[0]!.x)).toBe(112) // width + gap
+    // Row 0 holds heights 40, 50, 60, 40: row 1 starts 60 + 8 below it.
+    expect(Math.round(row1[0]!.y - row0[0]!.y)).toBe(68)
+    expect(Math.round(row1[1]!.x - row1[0]!.x)).toBe(112)
+    expect(problems).toEqual([])
+  })
+
+  it('<SortableVirtualList :columns> reorders with the left and right edges', async () => {
+    const { page, problems } = await open('/grid')
+    const list = page.getByTestId('grid')
+    const target = (await list.locator('[data-index="2"]').boundingBox())!
+    let vertical = false
+    await dragToPoint(page, list.locator('[data-index="0"]'), { x: target.x + target.width - 6, y: target.y + 10 }, async () => {
+      const size = await list.locator('.nuxt-sortable-indicator').boundingBox()
+      vertical = !!size && size.height > size.width
+    })
+    expect(vertical).toBe(true)
+    expect(await text(page, 'grid-state')).toBe('1,2,0,3,4,5,6,7')
+    expect(problems).toEqual([])
+  })
+
+  it('<SortableVirtualList :columns keyboard> moves by a row with up/down and by one with left/right', async () => {
+    const { page, problems } = await open('/grid')
+    const list = page.getByTestId('grid')
+    await list.locator('[data-index="0"]').focus()
+    await page.keyboard.press('Space')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Space')
+    expect(await text(page, 'grid-state')).toBe('1,2,3,4,5,0,6,7')
+    expect(await page.evaluate(() => document.activeElement?.getAttribute('data-index'))).toBe('5')
+    expect(problems).toEqual([])
+  })
 })

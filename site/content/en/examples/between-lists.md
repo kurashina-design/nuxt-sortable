@@ -21,6 +21,5 @@ Until then, move items between arrays yourself, as the arrow buttons do here. Th
 | `v-sortable` directive | Planned |
 | Multi-select dragging, swapping | Planned |
 | Nested lists (trees) | Out of scope for now |
-| Grids in `<SortableVirtualList>` | Not supported |
 
 If you need one of these, please open an issue with your use case.

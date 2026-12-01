@@ -13,4 +13,4 @@ uses: ["isActive"]
 - The array stays one-dimensional. The grid is only CSS (`grid-cols-*`).
 - `isActive` from the slot highlights the card being dragged.
 
-`<SortableVirtualList>` does not support grids. See [Virtual list](/examples/virtual).
+For thousands of items, use `<SortableVirtualList>` with `columns`. See [Virtual grid](/examples/virtual-grid).

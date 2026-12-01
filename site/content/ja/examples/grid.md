@@ -13,4 +13,4 @@ uses: ["isActive"]
 - 配列は1次元のままです。グリッドは CSS（`grid-cols-*`）だけで作っています。
 - スロットの `isActive` で、ドラッグ中のカードを目立たせています。
 
-`<SortableVirtualList>` はグリッドに対応していません。[仮想リスト](/ja/examples/virtual)を見てください。
+項目が数千件あるときは、`<SortableVirtualList>` の `columns` を使ってください。[仮想グリッド](/ja/examples/virtual-grid)を見てください。

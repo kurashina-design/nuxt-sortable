@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="T">
-import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import type { Ref } from 'vue'
 import { defaultRangeExtractor, useVirtualizer, useWindowVirtualizer } from '@tanstack/vue-virtual'
 import type { Range, Virtualizer } from '@tanstack/vue-virtual'
@@ -24,6 +24,8 @@ const props = withDefaults(defineProps<SortableVirtualListProps<T>>(), {
   estimateSize: 48,
   overscan: 5,
   scrollTarget: 'self',
+  columns: 1,
+  gap: 0,
 })
 const emit = defineEmits<SortableListEmits<T>>()
 defineSlots<{
@@ -39,6 +41,11 @@ const INDEX_ATTRIBUTE = 'data-index'
 const scrollEl = useTemplateRef<HTMLElement>('scroll')
 const listEl = useTemplateRef<HTMLElement>('list')
 const horizontal = computed(() => props.axis === 'horizontal')
+const columns = computed(() => Math.max(1, Math.floor(props.columns)))
+// A grid virtualizes rows of `columns` items. Items are reordered across the other axis (left/right
+// in a vertical grid), so the engine and the keyboard use that axis.
+const grid = computed(() => columns.value > 1)
+const rowOf = (index: number) => (grid.value ? Math.floor(index / columns.value) : index)
 // Read once: the virtualizer for the window and the one for an element cannot be swapped later.
 const windowScroll = props.scrollTarget === 'window'
 
@@ -54,7 +61,9 @@ const { isDragging, activeIndex, overIndex, indicator, move: moveItem } = useVir
   canDrag: props.canDrag,
   disabled: () => props.disabled,
   getKey: props.getKey,
-  axis: props.axis,
+  get axis() {
+    return grid.value ? (horizontal.value ? 'vertical' : 'horizontal') : props.axis
+  },
   activation: props.activation,
   animation: props.animation,
   engineOptions: props.engineOptions,
@@ -65,6 +74,7 @@ const { isDragging, activeIndex, overIndex, indicator, move: moveItem } = useVir
   onEnd: e => emit('end', e),
 }, {
   reveal: index => reveal(index),
+  columns: () => columns.value,
 })
 
 // The item that holds keyboard focus stays rendered, so scrolling never drops the focus.
@@ -75,19 +85,19 @@ const focusedIndex = computed(() => {
   return key === null ? -1 : model.value.findIndex(item => props.getKey(item) === key)
 })
 
-function rowOf(el: EventTarget | null): HTMLElement | null {
+function itemElementOf(el: EventTarget | null): HTMLElement | null {
   const row = el instanceof Element ? el.closest<HTMLElement>(`[${INDEX_ATTRIBUTE}]`) : null
   return row && row.parentElement === listEl.value ? row : null
 }
 
 function onFocusin(event: FocusEvent) {
-  const index = Number(rowOf(event.target)?.getAttribute(INDEX_ATTRIBUTE))
+  const index = Number(itemElementOf(event.target)?.getAttribute(INDEX_ATTRIBUTE))
   const item = model.value[index]
   focusedKey.value = Number.isInteger(index) && item !== undefined ? props.getKey(item) : null
 }
 
 function onFocusout(event: FocusEvent) {
-  if (!rowOf(event.relatedTarget))
+  if (!itemElementOf(event.relatedTarget))
     focusedKey.value = null
 }
 
@@ -133,18 +143,25 @@ onMounted(() => {
 })
 onUnmounted(() => resizeObserver?.disconnect())
 
+// In a grid the virtualizer counts rows, not items.
 const virtualizerOptions = computed(() => ({
-  count: model.value.length,
-  estimateSize: (index: number) => typeof props.estimateSize === 'function' ? props.estimateSize(index) : props.estimateSize,
+  count: grid.value ? Math.ceil(model.value.length / columns.value) : model.value.length,
+  estimateSize: (index: number) => {
+    const first = grid.value ? index * columns.value : index
+    return typeof props.estimateSize === 'function' ? props.estimateSize(first) : props.estimateSize
+  },
   overscan: props.overscan,
   horizontal: horizontal.value,
+  gap: props.gap,
   scrollMargin: scrollMargin.value,
-  getItemKey: (index: number) => props.getKey(model.value[index] as T) as string | number,
+  getItemKey: (index: number) => (grid.value ? index : props.getKey(model.value[index] as T) as string | number),
   // Keep the dragged item and the focused item rendered while they are scrolled out of view.
   rangeExtractor: (range: Range) => {
     const indexes = defaultRangeExtractor(range)
     const extra = [activeIndex.value ?? -1, focusedIndex.value]
-      .filter(index => index >= 0 && index < range.count && !indexes.includes(index))
+      .filter(index => index >= 0)
+      .map(rowOf)
+      .filter(index => index < range.count && !indexes.includes(index))
     return extra.length ? [...new Set([...indexes, ...extra])].sort((a, b) => a - b) : indexes
   },
 }))
@@ -161,7 +178,7 @@ const virtualizer = (windowScroll
  */
 function reveal(index: number) {
   const v = virtualizer.value
-  const item = v.measurementsCache[index]
+  const item = v.measurementsCache[rowOf(index)]
   if (!item || !v.scrollRect)
     return
   const current = v.scrollOffset ?? 0
@@ -172,37 +189,115 @@ function reveal(index: number) {
     v.scrollToOffset(item.end - viewport)
 }
 
-const virtualRows = computed(() => (mounted.value ? virtualizer.value.getVirtualItems() : []))
+interface RenderedItem {
+  index: number
+  key: string | number
+  /** Offset along the scroll axis, including the scroll margin. */
+  start: number
+  /** Column (or row in a horizontal grid). Always 0 outside a grid. */
+  lane: number
+  /** Virtualized row. The item index outside a grid. */
+  row: number
+}
+
+const renderedItems = computed<RenderedItem[]>(() => {
+  if (!mounted.value)
+    return []
+  const rows = virtualizer.value.getVirtualItems()
+  if (!grid.value)
+    return rows.map(row => ({ index: row.index, key: row.key as string | number, start: row.start, lane: 0, row: row.index }))
+  const items: RenderedItem[] = []
+  for (const row of rows) {
+    for (let lane = 0; lane < columns.value; lane++) {
+      const index = row.index * columns.value + lane
+      if (index >= model.value.length)
+        break
+      items.push({ index, key: props.getKey(model.value[index] as T) as string | number, start: row.start, lane, row: row.index })
+    }
+  }
+  return items
+})
 
 const sizeProp = computed(() => (horizontal.value ? 'width' : 'height'))
 const crossProp = computed(() => (horizontal.value ? 'height' : 'width'))
 
-function itemStyle(start: number) {
+function itemStyle(item: RenderedItem) {
   // Item positions include the scroll margin; the list element starts at it.
-  start -= scrollMargin.value
+  const start = item.start - scrollMargin.value
+  const cols = columns.value
+  // Each lane gets an equal share of the cross size, minus the gaps between lanes.
+  const share = `((100% - ${props.gap * (cols - 1)}px) / ${cols})`
   return {
     position: 'absolute' as const,
     top: 0,
     left: 0,
-    [crossProp.value]: '100%',
+    [crossProp.value]: grid.value ? `calc(${share})` : '100%',
+    ...(grid.value && { [horizontal.value ? 'top' : 'left']: `calc(${item.lane} * (${share} + ${props.gap}px))` }),
     transform: horizontal.value ? `translateX(${start}px)` : `translateY(${start}px)`,
   }
 }
 
 function indicatorStyle(edge: 'before' | 'after') {
-  const side = horizontal.value ? (edge === 'before' ? 'left' : 'right') : (edge === 'before' ? 'top' : 'bottom')
+  // The line runs across the axis items are reordered on: in a vertical grid it is vertical.
+  const vertical = grid.value ? !horizontal.value : horizontal.value
+  const side = vertical ? (edge === 'before' ? 'left' : 'right') : (edge === 'before' ? 'top' : 'bottom')
   return {
     position: 'absolute' as const,
     pointerEvents: 'none' as const,
     background: 'currentColor',
-    [side]: '-1px',
-    ...(horizontal.value ? { top: 0, bottom: 0, width: '2px' } : { left: 0, right: 0, height: '2px' }),
+    // Centred in the gap between two items.
+    [side]: `${-1 - props.gap / 2}px`,
+    ...(vertical ? { top: 0, bottom: 0, width: '2px' } : { left: 0, right: 0, height: '2px' }),
+  }
+}
+
+// In a grid, a row is as tall as its tallest item. TanStack measures one element per virtual item,
+// so the rows are measured here instead.
+const ROW_ATTRIBUTE = 'data-row'
+let rowObserver: ResizeObserver | undefined
+
+function measureRows(rows: Iterable<number>) {
+  const list = listEl.value
+  if (!list)
+    return
+  for (const row of rows) {
+    let size = 0
+    for (const el of list.querySelectorAll<HTMLElement>(`:scope > [${ROW_ATTRIBUTE}="${row}"]`)) {
+      const rect = el.getBoundingClientRect()
+      size = Math.max(size, horizontal.value ? rect.width : rect.height)
+    }
+    if (size > 0)
+      virtualizer.value.resizeItem(row, size)
   }
 }
 
 function measure(el: unknown) {
-  virtualizer.value.measureElement(el instanceof Element ? el : null)
+  if (!grid.value) {
+    virtualizer.value.measureElement(el instanceof Element ? el : null)
+    return
+  }
+  if (!(el instanceof HTMLElement))
+    return
+  rowObserver ??= new ResizeObserver((entries) => {
+    const rows = new Set<number>()
+    for (const entry of entries) {
+      if (!entry.target.isConnected) {
+        rowObserver?.unobserve(entry.target)
+        continue
+      }
+      rows.add(Number(entry.target.getAttribute(ROW_ATTRIBUTE)))
+    }
+    measureRows(rows)
+  })
+  rowObserver.observe(el)
 }
+
+// Reordering moves items between rows, which can change a row's tallest item without any resize.
+watch([model, columns], () => {
+  if (grid.value)
+    nextTick(() => measureRows(new Set(renderedItems.value.map(item => item.row))))
+}, { flush: 'post' })
+onUnmounted(() => rowObserver?.disconnect())
 
 // With keyboard sorting, each item is focusable and describes how to sort (a handle is focusable on its own).
 const itemA11y = computed(() => (props.keyboard && !props.handle
@@ -214,7 +309,7 @@ defineExpose<SortableListExposed & { scrollToIndex: (index: number) => void }>({
   activeIndex,
   overIndex,
   move,
-  scrollToIndex: index => virtualizer.value.scrollToIndex(index),
+  scrollToIndex: index => virtualizer.value.scrollToIndex(rowOf(index)),
 })
 </script>
 
@@ -235,14 +330,15 @@ defineExpose<SortableListExposed & { scrollToIndex: (index: number) => void }>({
     >
       <component
         :is="itemTag"
-        v-for="row in virtualRows"
+        v-for="row in renderedItems"
         :key="row.key"
         :ref="measure"
         class="nuxt-sortable-item"
         v-bind="itemA11y"
         :data-index="row.index"
+        :data-row="grid ? row.row : undefined"
         :data-active="row.index === activeIndex || undefined"
-        :style="itemStyle(row.start)"
+        :style="itemStyle(row)"
       >
         <slot
           :item="model[row.index] as T"

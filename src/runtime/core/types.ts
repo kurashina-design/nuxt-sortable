@@ -175,6 +175,14 @@ export interface SortableVirtualListProps<T> extends SortableListProps<T> {
    * - `'window'`: the list grows to its full size and scrolls with the page.
    */
   scrollTarget?: 'self' | 'window'
+  /**
+   * Number of columns. Above `1`, items are laid out in a grid, row by row, and are reordered left/right
+   * (top/bottom with `axis: 'horizontal'`, where the columns become rows). Reactive. Default: `1`.
+   * In a grid, `estimateSize` is the estimated row height, and each row is as tall as its tallest item.
+   */
+  columns?: number
+  /** Space between items in pixels (between rows and between columns). Default: `0`. */
+  gap?: number
 }
 
 /** Events shared by both components. */

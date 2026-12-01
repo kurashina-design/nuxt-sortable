@@ -19,8 +19,14 @@ export type KeyboardAction
 
 /**
  * Maps a key to an action. `holding`: an item is picked up. `axis` undefined accepts both arrow pairs.
+ * In a grid (`columns` > 1), the arrows on `axis` move by one and the other arrows move by a row.
  */
-export function keyboardAction(event: KeyboardEvent, holding: boolean, axis: 'vertical' | 'horizontal' | undefined): KeyboardAction | null {
+export function keyboardAction(
+  event: KeyboardEvent,
+  holding: boolean,
+  axis: 'vertical' | 'horizontal' | undefined,
+  columns = 1,
+): KeyboardAction | null {
   if (event.altKey || event.ctrlKey || event.metaKey)
     return null
   const isSpace = event.key === ' ' || event.key === 'Spacebar'
@@ -33,6 +39,18 @@ export function keyboardAction(event: KeyboardEvent, holding: boolean, axis: 've
     return { type: 'drop', preventDefault: false }
   if (event.key === 'Escape')
     return { type: 'cancel' }
+  if (columns > 1) {
+    const byOne = axis === 'vertical' ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight']
+    const byRow = axis === 'vertical' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown']
+    if (byOne.includes(event.key))
+      return { type: 'move', to: index => index + (event.key === byOne[0] ? -1 : 1) }
+    if (byRow.includes(event.key))
+      return { type: 'move', to: (index, count) => {
+        const to = index + (event.key === byRow[0] ? -columns : columns)
+        // Stay put instead of jumping to the first or last item when there is no row there.
+        return to < 0 || to >= count ? index : to
+      } }
+  }
   const vertical = axis !== 'horizontal'
   const horizontal = axis !== 'vertical'
   if ((vertical && event.key === 'ArrowUp') || (horizontal && event.key === 'ArrowLeft'))

@@ -37,6 +37,8 @@ export interface CreateUseSortableConfig {
 export interface UseSortableInternalOptions {
   /** Brings the item at `index` into view after a keyboard move (virtual lists scroll to it). */
   reveal?: (index: number) => void
+  /** Number of columns of a grid: the arrow keys across the reorder axis move by this many items. */
+  columns?: () => number
 }
 
 /** Internal return value. Components use `indicator`; the public composable hides it. */
@@ -152,7 +154,7 @@ export function createUseSortable(config: CreateUseSortableConfig) {
     }
 
     function onKeydown(el: HTMLElement, event: KeyboardEvent) {
-      const action = keyboardAction(event, held !== null, resolve().axis)
+      const action = keyboardAction(event, held !== null, resolve().axis, internal.columns?.() ?? 1)
       if (!action)
         return
       if (!held) {
@@ -358,7 +360,8 @@ export function createUseSortable(config: CreateUseSortableConfig) {
         }, { flush: 'post' })
       }
 
-      watch(() => toValue(options.disabled), () => instance?.update(resolve()))
+      // `axis` can be a getter (a virtual grid changes it with its columns).
+      watch(() => [toValue(options.disabled), resolve().axis], () => instance?.update(resolve()))
       // Let item-based engines re-register items after Vue re-renders.
       watch(() => list.value.length, () => nextTick(() => instance?.refresh()), { flush: 'post' })
     }

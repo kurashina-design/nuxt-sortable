@@ -262,3 +262,29 @@ describe('keyboard sorting', () => {
     expect(spoken()).toBe('2 を持ち上げました（全 3 件）')
   })
 })
+
+describe('keyboardAction in a grid', async () => {
+  const { keyboardAction } = await import('../../src/runtime/core/keyboard')
+  const key = (k: string) => new KeyboardEvent('keydown', { key: k })
+  const target = (k: string, index: number, axis: 'vertical' | 'horizontal' = 'horizontal') => {
+    const action = keyboardAction(key(k), true, axis, 4)
+    return action?.type === 'move' ? action.to(index, 10) : null
+  }
+
+  it('moves by one along the reorder axis and by a row across it', () => {
+    expect(target('ArrowRight', 1)).toBe(2)
+    expect(target('ArrowLeft', 1)).toBe(0)
+    expect(target('ArrowDown', 1)).toBe(5)
+    expect(target('ArrowUp', 5)).toBe(1)
+  })
+
+  it('stays put when there is no row above or below', () => {
+    expect(target('ArrowUp', 2)).toBe(2)
+    expect(target('ArrowDown', 7)).toBe(7)
+  })
+
+  it('swaps the roles of the arrows in a horizontal grid', () => {
+    expect(target('ArrowDown', 1, 'vertical')).toBe(2)
+    expect(target('ArrowRight', 1, 'vertical')).toBe(5)
+  })
+})
