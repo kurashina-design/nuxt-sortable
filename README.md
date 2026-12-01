@@ -79,6 +79,7 @@ const tasks = ref([
 - [Virtual list](https://nuxt-sortable.kurashina.jp/docs/virtual-list): setup of the opt-in `<SortableVirtualList>`.
 - [Engines and options](https://nuxt-sortable.kurashina.jp/docs/engines): best-effort options and `engineOptions`.
 - [Scope and limitations](https://nuxt-sortable.kurashina.jp/docs/limitations): what is supported, planned and out of scope.
+- [Migrating from vuedraggable](https://nuxt-sortable.kurashina.jp/docs/migration): props, slots and events of vuedraggable mapped to `<SortableList>`.
 
 The site's source is in [`site/`](./site).
 
