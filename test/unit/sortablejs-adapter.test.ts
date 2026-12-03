@@ -128,6 +128,16 @@ describe('SortableJS adapter', () => {
     expect(instance.option).toHaveBeenCalledWith('disabled', true)
   })
 
+  it('maps `reorder` to `sort`, and ignores `sort` in engineOptions', () => {
+    const container = createContainer()
+    const { Ctor, instance, options } = createFakeSortable()
+    const { ctx } = createContext(container, { engineOptions: { sort: false } })
+    const engine = createSortableJsInstance(Ctor, ctx)
+    expect(options().sort).toBe(true)
+    engine.update(resolveOptions(undefined, {}, false, false))
+    expect(instance.option).toHaveBeenCalledWith('sort', false)
+  })
+
   it('cancels and restores the DOM when destroyed mid-drag', () => {
     const container = createContainer()
     const { Ctor, instance, options } = createFakeSortable()

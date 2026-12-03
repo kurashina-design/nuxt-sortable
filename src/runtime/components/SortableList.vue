@@ -14,6 +14,7 @@ const props = withDefaults(defineProps<SortableListProps<T>>(), {
   tag: 'div',
   itemTag: 'div',
   disabled: false,
+  reorder: true,
   // Without this, Vue's boolean casting turns an absent `number | false` prop into `false`,
   // which would override the global `animation` default.
   animation: undefined,
@@ -55,6 +56,7 @@ const { isDragging, activeIndex, overIndex, move } = useSortableJs(container, mo
   ignore: props.ignore,
   canDrag: props.canDrag,
   disabled: () => props.disabled,
+  reorder: () => props.reorder,
   getKey: props.getKey,
   axis: props.axis,
   activation: props.activation,

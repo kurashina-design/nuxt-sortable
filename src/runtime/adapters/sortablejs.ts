@@ -16,14 +16,16 @@ const RESERVED_CALLBACKS = ['onStart', 'onEnd', 'onChange', 'onClone', 'setData'
 
 /**
  * Options the module owns. User `engineOptions` with these names are ignored: SortableJS would move
- * elements between lists without the module updating the arrays.
+ * elements between lists without the module updating the arrays, and `sort` is the `reorder` option.
  */
-const OWNED_OPTIONS = ['group'] as const
+const OWNED_OPTIONS = ['group', 'sort'] as const
 
 export function toSortableOptions(options: ResolvedEngineOptions): SortableOptions {
   const a = options.activation
   const result: SortableOptions = {
     disabled: options.disabled,
+    // Items can still be dragged to other lists of the group.
+    sort: options.reorder,
     // Our `itemSelector` always targets direct children.
     draggable: options.itemSelector ? `>${options.itemSelector}` : '>*',
     animation: options.animation === false ? 0 : (options.animation ?? 0),

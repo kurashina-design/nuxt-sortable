@@ -19,6 +19,7 @@ const props = withDefaults(defineProps<SortableVirtualListProps<T>>(), {
   tag: 'div',
   itemTag: 'div',
   disabled: false,
+  reorder: true,
   // Without this, Vue's boolean casting turns an absent `number | false` prop into `false`,
   // which would override the global `animation` default.
   animation: undefined,
@@ -78,6 +79,7 @@ const { isDragging, activeIndex, overIndex, indicator, move: moveItem } = useVir
   ignore: props.ignore,
   canDrag: props.canDrag,
   disabled: () => props.disabled,
+  reorder: () => props.reorder,
   getKey: props.getKey,
   get axis() {
     return grid.value ? (horizontal.value ? 'vertical' : 'horizontal') : props.axis

@@ -19,6 +19,8 @@ export interface ResolvedEngineOptions {
   activation: SortableActivation
   animation?: number | false
   disabled: boolean
+  /** Whether items can be reordered inside the list. When `false`, drags inside the list must not change the order. */
+  reorder: boolean
 }
 
 export interface EngineCapabilities {

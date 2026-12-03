@@ -104,6 +104,26 @@ describe('useSortable (engine-agnostic core)', () => {
     expect(onEnd).toHaveBeenCalledWith({ item: { id: 2 }, oldIndex: 1, newIndex: 1, canceled: false })
   })
 
+  it('keeps the order of a list with `reorder: false`, but move() still works', async () => {
+    const { adapter, contexts } = createFakeAdapter()
+    const onReorder = vi.fn()
+    const onEnd = vi.fn()
+    const { list, api } = mountList(adapter, { reorder: false, onReorder, onEnd })
+    await flush()
+    expect(contexts[0]!.options.reorder).toBe(false)
+    const before = list.value
+    // Engines never report such a drop; the core keeps the order even if one does.
+    contexts[0]!.emit.start(0)
+    contexts[0]!.emit.drop(0, 2)
+    expect(list.value).toBe(before)
+    expect(onReorder).not.toHaveBeenCalled()
+    expect(onEnd).toHaveBeenCalledWith({ item: { id: 1 }, oldIndex: 0, newIndex: 0, canceled: false })
+    // move() is for code, not for the user's drags.
+    api().move(0, 2)
+    expect(ids(list)).toEqual([2, 3, 1])
+    expect(onReorder).toHaveBeenCalledWith({ item: { id: 1 }, oldIndex: 0, newIndex: 2 })
+  })
+
   it('reports cancelled drags without changing the array', async () => {
     const { adapter, contexts } = createFakeAdapter()
     const onEnd = vi.fn()
@@ -244,6 +264,20 @@ describe('keyboard sorting', () => {
     disabled.value = true
     await press(item(0), ' ')
     expect(onStart).not.toHaveBeenCalled()
+  })
+
+  it('does not pick up items of a list with `reorder: false`', async () => {
+    const onStart = vi.fn()
+    const reorder = ref(false)
+    const { list, item, press } = setup({ onStart, reorder })
+    await flush()
+    await press(item(0), ' ')
+    await press(item(0), 'ArrowDown')
+    expect(onStart).not.toHaveBeenCalled()
+    expect(ids(list)).toEqual([1, 2, 3])
+    reorder.value = true
+    await press(item(0), ' ')
+    expect(onStart).toHaveBeenCalledTimes(1)
   })
 
   it('is off unless enabled', async () => {

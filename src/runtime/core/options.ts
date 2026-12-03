@@ -6,6 +6,7 @@ export function resolveOptions(
   defaults: SortableDefaults | undefined,
   options: SortableDefaults,
   disabled: boolean,
+  reorder = true,
 ): ResolvedEngineOptions {
   const pick = <K extends keyof SortableDefaults>(key: K): SortableDefaults[K] =>
     options[key] !== undefined ? options[key] : defaults?.[key]
@@ -18,6 +19,7 @@ export function resolveOptions(
     animation: pick('animation'),
     activation: { ...stripUndefined(defaults?.activation), ...stripUndefined(options.activation) },
     disabled,
+    reorder,
   }
 }
 

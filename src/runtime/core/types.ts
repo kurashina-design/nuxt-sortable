@@ -109,6 +109,12 @@ export interface UseSortableOptions<T> extends SortableDefaults {
   /** Disable sorting. Reactive. */
   disabled?: MaybeRefOrGetter<boolean>
   /**
+   * Whether items can be reordered inside this list. With `false`, items can still be dragged to other lists
+   * of the `group` (for example a palette with `clone`), but a drag inside the list changes nothing.
+   * `move()` still works. Reactive. Default: `true`.
+   */
+  reorder?: MaybeRefOrGetter<boolean>
+  /**
    * Returns a stable identity for an item (like `:key` in `v-for`).
    * Optional: items fall back to their index.
    */
@@ -190,6 +196,8 @@ export interface SortableListProps<T> {
   ignore?: string
   canDrag?: (ctx: { item: T, index: number }) => boolean
   disabled?: boolean
+  /** Whether items can be reordered inside this list (see `UseSortableOptions.reorder`). Default: `true`. */
+  reorder?: boolean
   axis?: SortableAxis
   activation?: SortableActivation
   animation?: number | false

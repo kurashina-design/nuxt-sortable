@@ -75,9 +75,12 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
   /** A drag from another list of this list's group. */
   const isSameGroup = (data: Record<string | symbol, unknown>) =>
     group !== undefined && !isOwn(data) && data[GROUP] === group
-  /** Whether this list accepts the item being dragged now (its own, or one from its group). */
+  /**
+   * Whether this list accepts the item being dragged now: its own (unless `reorder` is off),
+   * or one from its group.
+   */
   const accepts = (data: Record<string | symbol, unknown>) =>
-    isOwn(data) || (isSameGroup(data) && !!ctx.transfer?.canAccept())
+    (isOwn(data) && ctx.options.reorder) || (isSameGroup(data) && !!ctx.transfer?.canAccept())
   const findHandle = (el: HTMLElement) => (ctx.options.handle ? el.querySelector(ctx.options.handle) : null)
 
   // Pragmatic's canDrag() does not receive the pressed element, so remember it here for `ignore`.

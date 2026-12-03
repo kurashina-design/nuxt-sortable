@@ -23,6 +23,7 @@ const ids = (rows: Row[]) => rows.map(r => r.id).join(',')
       list-id="palette"
       :clone="copy"
       :can-drop="() => false"
+      :reorder="false"
       :estimate-size="40"
       style="width: 120px; height: 200px"
       data-testid="palette"

@@ -23,6 +23,7 @@ const ids = (cards: Card[]) => cards.map(c => c.id).join(',')
       list-id="palette"
       :clone="copy"
       :can-drop="() => false"
+      :reorder="false"
       data-testid="palette"
       style="width: 120px"
       @send="record('send')($event)"

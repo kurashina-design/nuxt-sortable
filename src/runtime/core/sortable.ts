@@ -85,7 +85,12 @@ export function createUseSortable(config: CreateUseSortableConfig) {
     // Whether the user wants the instance running (set by start(), cleared by stop()).
     let wanted = false
 
-    const resolve = () => resolveOptions(defaults, options, toValue(options.disabled) ?? false)
+    const resolve = () => resolveOptions(
+      defaults,
+      options,
+      toValue(options.disabled) ?? false,
+      toValue(options.reorder) ?? true,
+    )
 
     function resolveContainer(): HTMLElement | undefined {
       if (typeof target === 'string')
@@ -172,7 +177,9 @@ export function createUseSortable(config: CreateUseSortableConfig) {
         return
       if (!held) {
         const found = focusedItem(el, event.target)
-        if (!found || resolve().disabled || isDragging.value)
+        // Keyboard moves stay inside the list, so a list that is not reordered has nothing to do.
+        const resolved = resolve()
+        if (!found || resolved.disabled || !resolved.reorder || isDragging.value)
           return
         const item = list.value[found.index]
         if (item === undefined || (options.canDrag && !options.canDrag({ item, index: found.index })))
@@ -431,8 +438,10 @@ export function createUseSortable(config: CreateUseSortableConfig) {
               options.onEnd?.({ item, oldIndex: from, newIndex: moved ? to : from, canceled: false })
               return
             }
-            move(from, to)
-            options.onEnd?.({ item, oldIndex: from, newIndex: to, canceled: false })
+            // Engines keep the order when `reorder` is off; this also covers a drop racing a prop change.
+            const newIndex = resolve().reorder ? to : from
+            move(from, newIndex)
+            options.onEnd?.({ item, oldIndex: from, newIndex, canceled: false })
           },
           cancel() {
             const item = dragItem
@@ -501,7 +510,7 @@ export function createUseSortable(config: CreateUseSortableConfig) {
       }
 
       // `axis` can be a getter (a virtual grid changes it with its columns).
-      watch(() => [toValue(options.disabled), resolve().axis], () => instance?.update(resolve()))
+      watch(() => [toValue(options.disabled), toValue(options.reorder), resolve().axis], () => instance?.update(resolve()))
       // Let item-based engines re-register items after Vue re-renders.
       watch(() => list.value.length, () => nextTick(() => instance?.refresh()), { flush: 'post' })
     }

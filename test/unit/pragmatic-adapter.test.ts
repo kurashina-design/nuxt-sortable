@@ -260,6 +260,25 @@ describe('Pragmatic adapter', () => {
       expect(ctxA.emit.drop).toHaveBeenCalledWith(1, 2, b)
     })
 
+    it('with `reorder: false`, refuses its own items but still drops them into other lists', () => {
+      const fake = createFakePragmatic()
+      const a = createVirtualContainer([0, 1, 2])
+      const b = createVirtualContainer([0, 1])
+      const ctxA = createContext(a, {}, { getCount: () => 3, options: resolveOptions(undefined, {}, false, false), ...transfer() })
+      const ctxB = createContext(b, {}, { getCount: () => 2, ...transfer() })
+      createPragmaticInstance(fake.api, ctxA.ctx)
+      createPragmaticInstance(fake.api, ctxB.ctx)
+
+      fake.drag(row(a, 0), row(a, 2), 'bottom')
+      expect(ctxA.emit.cancel).toHaveBeenCalledTimes(1)
+      expect(ctxA.emit.drop).not.toHaveBeenCalled()
+      // No drop line in its own list.
+      expect(ctxA.emit.over).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ index: 2 }))
+
+      fake.drag(row(a, 0), row(b, 1), 'bottom')
+      expect(ctxA.emit.drop).toHaveBeenCalledWith(0, 2, b)
+    })
+
     it('cancels when the other list refuses the item or is in another group', () => {
       const refused = twoLists([0, 1], { canAccept: () => false })
       refused.fake.drag(row(refused.a, 0), row(refused.b, 1))

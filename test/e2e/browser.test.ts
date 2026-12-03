@@ -436,6 +436,15 @@ describe('browser', async () => {
     // SortableJS's leftover copy is gone: the DOM matches the arrays.
     expect(await domItems(page, 'palette')).toBe('p1,p2')
     expect(await domItems(page, 'todo')).toBe('p1-copy1,a,b,c')
+
+    // `reorder: false`: the palette's items do not move inside it, not even during the drag.
+    let liveOrder = ''
+    await dragToPoint(page, palette.nth(0), await pointIn(palette.nth(1), 'bottom'), async () => {
+      liveOrder = await domItems(page, 'palette')
+    })
+    expect(liveOrder).toBe('p1,p2')
+    expect(await text(page, 'state')).toBe('p1,p2|p1-copy1,a,b,c|x,y,z|')
+    expect(await domItems(page, 'palette')).toBe('p1,p2')
     expect(problems).toEqual([])
   })
 
@@ -482,6 +491,15 @@ describe('browser', async () => {
     const left = page.getByTestId('left')
     await dragToPoint(page, left.locator('[data-index="1"]'), await pointIn(right.locator('[data-index="1"]')))
     await dragToPoint(page, left.locator('[data-index="0"]'), await pointIn(page.getByTestId('palette').locator('[data-index="0"]')))
+    expect(await text(page, 'state')).toBe('p1,p2|l0,l1,l2,l3|50|p1-copy1,r0,r1,r2|')
+
+    // `reorder: false`: no drop line in the palette, and its order stays.
+    const palette = page.getByTestId('palette')
+    let indicatorShown = true
+    await dragToPoint(page, palette.locator('[data-index="0"]'), await pointIn(palette.locator('[data-index="1"]'), 'bottom'), async () => {
+      indicatorShown = await palette.locator('.nuxt-sortable-indicator').isVisible()
+    })
+    expect(indicatorShown).toBe(false)
     expect(await text(page, 'state')).toBe('p1,p2|l0,l1,l2,l3|50|p1-copy1,r0,r1,r2|')
     expect(problems).toEqual([])
   })

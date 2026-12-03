@@ -25,13 +25,15 @@ useDemoState({ page })
       <h3 class="mb-2 px-1 text-sm font-medium">
         Blocks
       </h3>
-      <!-- `clone` copies what is dragged out. `can-drop` returning false makes the palette accept nothing. -->
+      <!-- `clone` copies what is dragged out. `can-drop` returning false makes the palette accept nothing,
+           and `reorder` false keeps its order. -->
       <SortableList
         v-model="palette"
         :get-key="block => block.id"
         group="page"
         :clone="copy"
         :can-drop="() => false"
+        :reorder="false"
         class="space-y-2"
       >
         <template #default="{ item }">
