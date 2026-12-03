@@ -15,6 +15,8 @@ const INSTANCE = '__nuxtSortableInstance'
 const INDEX = '__nuxtSortableIndex'
 /** Marks the drop target that covers the whole list (the space around and between items). */
 const LIST = '__nuxtSortableList'
+/** The group of the list a dragged item comes from. */
+const GROUP = '__nuxtSortableGroup'
 
 /** The subset of the Pragmatic API this adapter uses. Injected so it can be tested and lazily loaded. */
 export interface PragmaticApi {
@@ -36,12 +38,25 @@ interface Registration {
 
 interface Destination {
   to: number
-  hint: DropIndicatorHint
+  /** Where to draw the drop line. `null` in an empty list. */
+  hint: DropIndicatorHint | null
 }
 
 interface DropTarget {
   data: Record<string | symbol, unknown>
 }
+
+type Input = { clientX: number, clientY: number } | undefined
+
+/** What a list offers to drags from other lists of its group. */
+interface ForeignTarget {
+  container: HTMLElement
+  /** Where an item from another list would be inserted, or `null`. */
+  insertion: (target: DropTarget, input: Input) => Destination | null
+}
+
+/** Mounted lists by their instance id, so a drag can find the list it is dropped on. */
+const foreignTargets = new Map<object, ForeignTarget>()
 
 export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): EngineInstance {
   const { container, emit } = ctx
@@ -56,6 +71,13 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
 
   const axis = () => (ctx.options.axis === 'horizontal' ? 'horizontal' : 'vertical')
   const isOwn = (data: Record<string | symbol, unknown>) => data[INSTANCE] === instanceId
+  const group = ctx.transfer?.group
+  /** A drag from another list of this list's group. */
+  const isSameGroup = (data: Record<string | symbol, unknown>) =>
+    group !== undefined && !isOwn(data) && data[GROUP] === group
+  /** Whether this list accepts the item being dragged now (its own, or one from its group). */
+  const accepts = (data: Record<string | symbol, unknown>) =>
+    isOwn(data) || (isSameGroup(data) && !!ctx.transfer?.canAccept())
   const findHandle = (el: HTMLElement) => (ctx.options.handle ? el.querySelector(ctx.options.handle) : null)
 
   // Pragmatic's canDrag() does not receive the pressed element, so remember it here for `ignore`.
@@ -86,7 +108,7 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
         element: el,
         dragHandle: handle ?? undefined,
         canDrag: () => canDragItem(el, handle),
-        getInitialData: () => ({ [INSTANCE]: instanceId, [INDEX]: ctx.getIndex(el) }),
+        getInitialData: () => ({ [INSTANCE]: instanceId, [INDEX]: ctx.getIndex(el), [GROUP]: group }),
         onGenerateDragPreview: ({ nativeSetDragImage }) => {
           if (nativeSetDragImage)
             ctx.applyDragPreview?.((element, x, y) => nativeSetDragImage(element, x, y))
@@ -94,7 +116,7 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
       }),
       api.dropTargetForElements({
         element: el,
-        canDrop: ({ source }) => isOwn(source.data),
+        canDrop: ({ source }) => accepts(source.data),
         getData: ({ input, element }) => api.attachClosestEdge(
           { [INSTANCE]: instanceId, [INDEX]: ctx.getIndex(el) },
           { input, element, allowedEdges: axis() === 'horizontal' ? ['left', 'right'] : ['top', 'bottom'] },
@@ -150,7 +172,7 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
   }
 
   function destination(target: DropTarget | undefined, input?: { clientX: number, clientY: number }): Destination | null {
-    if (!target)
+    if (!target || !isOwn(target.data))
       return null
     if (target.data[LIST])
       return destinationOverList(input)
@@ -160,6 +182,54 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
     lastDestination = destinationOverItem(indexOfTarget, api.extractClosestEdge(target.data))
     return lastDestination
   }
+
+  // Last insertion point of an item from another list, kept while crossing the space between items.
+  let lastInsertion: Destination | null = null
+
+  /** Where an item from another list would land: before or after the item under the pointer. */
+  function insertion(target: DropTarget, input: Input): Destination | null {
+    const count = ctx.getCount()
+    if (target.data[LIST]) {
+      if (count === 0)
+        return { to: 0, hint: null }
+      const horizontal = axis() === 'horizontal'
+      const pointer = input ? (horizontal ? input.clientX : input.clientY) : undefined
+      for (const el of ctx.getItems()) {
+        const index = ctx.getIndex(el)
+        if (pointer === undefined || (index !== 0 && index !== count - 1))
+          continue
+        const rect = el.getBoundingClientRect()
+        if (index === count - 1 && pointer >= (horizontal ? rect.right : rect.bottom))
+          return (lastInsertion = { to: count, hint: { index, edge: 'after' } })
+        if (index === 0 && pointer <= (horizontal ? rect.left : rect.top))
+          return (lastInsertion = { to: 0, hint: { index, edge: 'before' } })
+      }
+      return lastInsertion
+    }
+    const index = target.data[INDEX]
+    if (typeof index !== 'number' || index < 0)
+      return null
+    const edge = api.extractClosestEdge(target.data)
+    const after = edge === 'bottom' || edge === 'right'
+    lastInsertion = { to: after ? index + 1 : index, hint: { index, edge: after ? 'after' : 'before' } }
+    return lastInsertion
+  }
+
+  /** The list (and the destination in it) under the pointer, when it is another list of the group. */
+  function foreignDestination(target: DropTarget | undefined, input: Input) {
+    const owner = target?.data[INSTANCE]
+    if (!target || !owner || owner === instanceId)
+      return null
+    const list = foreignTargets.get(owner)
+    const dest = list?.insertion(target, input)
+    return list && dest ? { container: list.container, to: dest.to } : null
+  }
+
+  if (group !== undefined)
+    foreignTargets.set(instanceId, { container, insertion })
+
+  // Whether this list shows an indicator for a drag from another list.
+  let showingForeign = false
 
   const cleanups: CleanupFn[] = [
     api.monitorForElements({
@@ -177,26 +247,60 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
       },
       onDrop: ({ location }) => {
         dragging = false
-        const dest = destination(location.current.dropTargets[0], location.current.input)
+        const target = location.current.dropTargets[0]
+        const dest = destination(target, location.current.input)
+        const foreign = dest ? null : foreignDestination(target, location.current.input)
         lastDestination = null
         if (dest)
           emit.drop(startIndex, dest.to)
+        else if (foreign)
+          emit.drop(startIndex, foreign.to, foreign.container)
         else
           emit.cancel()
         sync()
+      },
+    }),
+    // Drags from other lists of the group: show where the item would land in this list.
+    api.monitorForElements({
+      canMonitor: ({ source }) => isSameGroup(source.data),
+      onDrag: ({ location, source }) => {
+        const target = location.current.dropTargets[0]
+        const dest = target && isOwn(target.data) && accepts(source.data)
+          ? insertion(target, location.current.input)
+          : null
+        if (dest) {
+          showingForeign = true
+          emit.over(dest.to, dest.hint)
+        }
+        else if (showingForeign) {
+          showingForeign = false
+          lastInsertion = null
+          emit.over(null, null)
+        }
+      },
+      onDrop: () => {
+        lastInsertion = null
+        if (showingForeign) {
+          showingForeign = false
+          emit.over(null, null)
+        }
       },
     }),
     // The whole list is a drop target too, so dropping in the empty space after the last item
     // (or between items) does not cancel the drag. Item targets are nested inside and win.
     api.dropTargetForElements({
       element: ctx.scrollElement ?? container,
-      canDrop: ({ source }) => isOwn(source.data),
+      canDrop: ({ source }) => accepts(source.data),
       getData: () => ({ [INSTANCE]: instanceId, [LIST]: true }),
     }),
-    api.autoScrollWindowForElements({ canScroll: ({ source }) => isOwn(source.data) }),
+    api.autoScrollWindowForElements({ canScroll: ({ source }) => isOwn(source.data) || isSameGroup(source.data) }),
   ]
-  if (ctx.scrollElement)
-    cleanups.push(api.autoScrollForElements({ element: ctx.scrollElement, canScroll: ({ source }) => isOwn(source.data) }))
+  if (ctx.scrollElement) {
+    cleanups.push(api.autoScrollForElements({
+      element: ctx.scrollElement,
+      canScroll: ({ source }) => isOwn(source.data) || isSameGroup(source.data),
+    }))
+  }
 
   // Items appear and disappear as Vue re-renders (and as a virtual list scrolls).
   const observer = new MutationObserver(() => sync())
@@ -216,6 +320,7 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
       registrations.clear()
       for (const cleanup of cleanups)
         cleanup()
+      foreignTargets.delete(instanceId)
       if (dragging) {
         dragging = false
         emit.cancel()
@@ -236,8 +341,8 @@ export const pragmaticAdapter: EngineAdapter = {
     keyboard: false,
     preview: true,
     virtualization: true,
-    // Not yet: moving items between virtual lists comes later.
-    transfer: false,
+    // Between lists using this engine. Not with lists of another engine.
+    transfer: true,
   },
   async mount(ctx) {
     // Loaded lazily so the engine never runs (or ships) on the server.

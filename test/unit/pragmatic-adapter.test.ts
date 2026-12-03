@@ -220,4 +220,57 @@ describe('Pragmatic adapter', () => {
     fake.draggableOf(row(container, 10))!.onGenerateDragPreview!({ nativeSetDragImage })
     expect(nativeSetDragImage).toHaveBeenCalledWith(preview, 1, 2)
   })
+
+  describe('between lists', () => {
+    const transfer = (group = 'g', canAccept = () => true) => ({ transfer: { group, clone: false, canAccept } })
+
+    function twoLists(b: number[] = [0, 1], options: { groupB?: string, canAccept?: () => boolean } = {}) {
+      const fake = createFakePragmatic()
+      const a = createVirtualContainer([0, 1, 2])
+      const listB = createVirtualContainer(b)
+      const ctxA = createContext(a, {}, { getCount: () => 3, ...transfer() })
+      const ctxB = createContext(listB, {}, { getCount: () => b.length, ...transfer(options.groupB, options.canAccept) })
+      createPragmaticInstance(fake.api, ctxA.ctx)
+      createPragmaticInstance(fake.api, ctxB.ctx)
+      return { fake, a, b: listB, ctxA, ctxB }
+    }
+
+    it('drops an item before or after an item of another list of the group', () => {
+      const { fake, a, b, ctxA, ctxB } = twoLists()
+      fake.drag(row(a, 0), row(b, 1), 'bottom')
+      expect(ctxA.emit.drop).toHaveBeenCalledWith(0, 2, b)
+      // The other list shows where the item would land, and clears it on drop.
+      expect(ctxB.emit.over).toHaveBeenCalledWith(2, { index: 1, edge: 'after' })
+      expect(ctxB.emit.over).toHaveBeenLastCalledWith(null, null)
+      // The source list has no position for it.
+      expect(ctxA.emit.over).toHaveBeenLastCalledWith(null, null)
+      expect(ctxB.emit.start).not.toHaveBeenCalled()
+
+      fake.drag(row(a, 2), row(b, 0), 'top')
+      expect(ctxA.emit.drop).toHaveBeenLastCalledWith(2, 0, b)
+    })
+
+    it('drops into an empty list, and after the last item from the space below it', () => {
+      const empty = twoLists([])
+      empty.fake.drag(row(empty.a, 1), empty.b)
+      expect(empty.ctxA.emit.drop).toHaveBeenCalledWith(1, 0, empty.b)
+
+      const { fake, a, b, ctxA } = twoLists([0, 1])
+      fake.drag(row(a, 1), b, 'bottom', { clientY: 1000 })
+      expect(ctxA.emit.drop).toHaveBeenCalledWith(1, 2, b)
+    })
+
+    it('cancels when the other list refuses the item or is in another group', () => {
+      const refused = twoLists([0, 1], { canAccept: () => false })
+      refused.fake.drag(row(refused.a, 0), row(refused.b, 1))
+      expect(refused.ctxA.emit.cancel).toHaveBeenCalledTimes(1)
+      expect(refused.ctxA.emit.drop).not.toHaveBeenCalled()
+      expect(refused.ctxB.emit.over).not.toHaveBeenCalled()
+
+      const other = twoLists([0, 1], { groupB: 'other' })
+      other.fake.drag(row(other.a, 0), row(other.b, 1))
+      expect(other.ctxA.emit.cancel).toHaveBeenCalledTimes(1)
+      expect(other.ctxB.emit.over).not.toHaveBeenCalled()
+    })
+  })
 })

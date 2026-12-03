@@ -451,4 +451,38 @@ describe('browser', async () => {
     expect(await domItems(page, 'done')).toBe('x,y,z')
     expect(problems).toEqual([])
   })
+
+  it('<SortableVirtualList group> moves rows between lists, with the drop line in the target list', async () => {
+    const { page, problems } = await open('/transfer-virtual')
+    const left = page.getByTestId('left')
+    const right = page.getByTestId('right')
+    let indicatorShown = false
+    await dragToPoint(page, left.locator('[data-index="0"]'), await pointIn(right.locator('[data-index="0"]'), 'bottom'), async () => {
+      indicatorShown = await right.locator('.nuxt-sortable-indicator').isVisible()
+    })
+    expect(indicatorShown).toBe(true)
+    expect(await text(page, 'state')).toBe('p1,p2|l1,l2,l3,l4|49|r0,l0,r1,r2|')
+    expect((await text(page, 'log'))!.split('\n')).toEqual(['send:l0:left>right:0>1', 'receive:l0:left>right:0>1'])
+    await expect.poll(() => page.locator('.nuxt-sortable-indicator').count()).toBe(0)
+
+    // Into an empty list.
+    await dragToPoint(page, left.locator('[data-index="0"]'), await pointIn(page.getByTestId('empty')))
+    expect(await text(page, 'state')).toBe('p1,p2|l2,l3,l4,l5|48|r0,l0,r1,r2|l1')
+    expect(problems).toEqual([])
+  })
+
+  it('<SortableVirtualList clone can-drop> copies from a palette and refuses items', async () => {
+    const { page, problems } = await open('/transfer-virtual')
+    const right = page.getByTestId('right')
+    await dragToPoint(page, page.getByTestId('palette').locator('[data-index="0"]'), await pointIn(right.locator('[data-index="0"]'), 'top'))
+    expect(await text(page, 'state')).toBe('p1,p2|l0,l1,l2,l3|50|p1-copy1,r0,r1,r2|')
+    expect((await text(page, 'log'))!.split('\n')).toEqual(['send:p1:palette>right:0>0', 'receive:p1-copy1:palette>right:0>0'])
+
+    // `right` refuses "l1"; the palette refuses everything.
+    const left = page.getByTestId('left')
+    await dragToPoint(page, left.locator('[data-index="1"]'), await pointIn(right.locator('[data-index="1"]')))
+    await dragToPoint(page, left.locator('[data-index="0"]'), await pointIn(page.getByTestId('palette').locator('[data-index="0"]')))
+    expect(await text(page, 'state')).toBe('p1,p2|l0,l1,l2,l3|50|p1-copy1,r0,r1,r2|')
+    expect(problems).toEqual([])
+  })
 })

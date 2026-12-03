@@ -16,4 +16,4 @@ uses: ["group", "list-id", "can-drop", "@receive"]
 - `can-drop` は、ほかのリストからの項目を受け入れるかどうかを決めます。ここでは「Done」は「Doing」からのカードだけを受け入れます。
 - 空のリストには高さを付けてください（ここでは `min-h-24`）。高さがないと、落とす場所がありません。
 
-`<SortableVirtualList>` では、リストをまたぐ移動はまだできません。`<SortableList>` と `<SortableVirtualList>` の間でも、項目はやり取りできません。
+`<SortableVirtualList>` でも同じように使えます。落ちる位置の線は、ポインターの下のリストに出ます。`<SortableList>` と `<SortableVirtualList>` の間では、項目はやり取りできません。

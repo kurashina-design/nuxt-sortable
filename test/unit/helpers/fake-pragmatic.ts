@@ -38,8 +38,8 @@ export interface DragStep {
 interface MonitorEntry {
   canMonitor?: (args: { source: { data: Data } }) => boolean
   onDragStart?: (args: { source: { data: Data } }) => void
-  onDrag?: (args: { location: Location }) => void
-  onDrop?: (args: { location: Location }) => void
+  onDrag?: (args: { location: Location, source: { data: Data } }) => void
+  onDrop?: (args: { location: Location, source: { data: Data } }) => void
 }
 
 /**
@@ -114,10 +114,10 @@ export function createFakePragmatic() {
         },
       }
       const current = location
-      active.forEach(m => m.onDrag?.({ location: current }))
+      active.forEach(m => m.onDrag?.({ location: current, source: sourceData }))
     }
     const last = location!
-    active.forEach(m => m.onDrop?.({ location: last }))
+    active.forEach(m => m.onDrop?.({ location: last, source: sourceData }))
     return true
   }
 

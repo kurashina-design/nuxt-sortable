@@ -16,4 +16,4 @@ uses: ["group", "list-id", "can-drop", "@receive"]
 - `can-drop` decides whether a list accepts an item from another list. Here, "Done" accepts cards from "Doing" only.
 - Give empty lists a height (here `min-h-24`), so there is room to drop.
 
-`<SortableVirtualList>` cannot move items between lists yet, and a `<SortableList>` cannot exchange items with a `<SortableVirtualList>`.
+`<SortableVirtualList>` works the same way, with a drop line in the list under the pointer. A `<SortableList>` cannot exchange items with a `<SortableVirtualList>`.
