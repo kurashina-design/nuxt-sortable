@@ -80,7 +80,7 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
    * or one from its group.
    */
   const accepts = (data: Record<string | symbol, unknown>) =>
-    (isOwn(data) && ctx.options.reorder) || (isSameGroup(data) && !!ctx.transfer?.canAccept())
+    !ctx.options.disabled && ((isOwn(data) && ctx.options.reorder) || (isSameGroup(data) && !!ctx.transfer?.canAccept()))
   const findHandle = (el: HTMLElement) => (ctx.options.handle ? el.querySelector(ctx.options.handle) : null)
 
   // Pragmatic's canDrag() does not receive the pressed element, so remember it here for `ignore`.

@@ -34,13 +34,14 @@ function sortableJsDriver(): Driver {
       const others = Array.from(container.children).filter(c => c !== item)
       container.insertBefore(item, others[to] ?? null)
       options.onChange!({ item, newDraggableIndex: to } as Sortable.SortableEvent)
-      options.onEnd!({ item, oldDraggableIndex: from, newDraggableIndex: to } as Sortable.SortableEvent)
+      const drop = { item, to: container, newDraggableIndex: to, originalEvent: { type: 'drop', target: container } }
+      options.onEnd!(drop as unknown as Sortable.SortableEvent)
     },
     dropOutside(container, from) {
-      // SortableJS has no "outside" drop: the item stays where it was.
       const item = container.children[from] as HTMLElement
       options.onStart!({ item, oldDraggableIndex: from } as Sortable.SortableEvent)
-      options.onEnd!({ item, oldDraggableIndex: from, newDraggableIndex: from } as Sortable.SortableEvent)
+      const end = { item, to: container, newDraggableIndex: from, originalEvent: { type: 'dragend' } }
+      options.onEnd!(end as unknown as Sortable.SortableEvent)
     },
   }
 }
@@ -93,8 +94,8 @@ describe.each([sortableJsDriver, pragmaticDriver])('engine contract: %o', (creat
     const driver = createDriver()
     const { container, emit, order } = setup(driver)
     driver.dropOutside(container, 1)
-    const changed = emit.drop.mock.calls.some(([from, to]) => from !== to)
-    expect(changed).toBe(false)
+    expect(emit.drop).not.toHaveBeenCalled()
+    expect(emit.cancel).toHaveBeenCalledTimes(1)
     expect(order()).toBe('abcd')
   })
 })

@@ -39,6 +39,8 @@ function createContext(container: HTMLElement, overrides: Partial<EngineContext>
 
 const text = (el: HTMLElement) => Array.from(el.childNodes).map(n => n.nodeType === 8 ? `<!--${(n as Comment).data}-->` : n.textContent).join('')
 const sortableEvent = (fields: Partial<Sortable.SortableEvent>) => fields as Sortable.SortableEvent
+const dropEvent = (to: HTMLElement, fields: Partial<Sortable.SortableEvent>) =>
+  sortableEvent({ to, ...fields, ...{ originalEvent: { type: 'drop', target: to } } })
 
 describe('SortableJS adapter', () => {
   it('restores the DOM moved by SortableJS before emitting the drop intent', () => {
@@ -59,7 +61,7 @@ describe('SortableJS adapter', () => {
       // At the moment the intent is emitted, the DOM must be back in its original order.
       expect(text(container)).toBe('<!--[-->abcd<!--]-->')
     })
-    options().onEnd!(sortableEvent({ item, oldDraggableIndex: 0, newDraggableIndex: 2 }))
+    options().onEnd!(dropEvent(container, { item, oldDraggableIndex: 0, newDraggableIndex: 2 }))
     expect(emit.drop).toHaveBeenCalledWith(0, 2)
   })
 
@@ -72,7 +74,7 @@ describe('SortableJS adapter', () => {
     const item = container.children[3] as HTMLElement
     options().onStart!(sortableEvent({ item, oldDraggableIndex: 3 }))
     container.insertBefore(item, container.children[0]!)
-    options().onEnd!(sortableEvent({ item, oldDraggableIndex: 3, newDraggableIndex: 0 }))
+    options().onEnd!(dropEvent(container, { item, oldDraggableIndex: 3, newDraggableIndex: 0 }))
     expect(text(container)).toBe('<!--[-->abcd<!--]-->')
   })
 
@@ -81,8 +83,12 @@ describe('SortableJS adapter', () => {
     const { Ctor, options } = createFakeSortable()
     const { ctx, emit } = createContext(container)
     createSortableJsInstance(Ctor, ctx)
-    options().onChange!(sortableEvent({ newDraggableIndex: 3 }))
+    const item = container.children[0] as HTMLElement
+    options().onStart!(sortableEvent({ item }))
+    container.insertBefore(item, container.lastChild)
+    options().onChange!(sortableEvent({ item, to: container, newDraggableIndex: 3 }))
     expect(emit.over).toHaveBeenCalledWith(3)
+    options().onEnd!(dropEvent(container, { item, newDraggableIndex: 3 }))
   })
 
   it('filters ignored elements and items rejected by canDrag', () => {
@@ -114,7 +120,7 @@ describe('SortableJS adapter', () => {
 
     const item = container.children[1] as HTMLElement
     options().onStart!(sortableEvent({ item, oldDraggableIndex: 1 }))
-    options().onEnd!(sortableEvent({ item, oldDraggableIndex: 1, newDraggableIndex: 1 }))
+    options().onEnd!(dropEvent(container, { item, oldDraggableIndex: 1, newDraggableIndex: 1 }))
     expect(emit.drop).toHaveBeenCalledWith(1, 1)
     expect(userOnEnd).toHaveBeenCalledTimes(1)
   })
@@ -202,6 +208,8 @@ describe('SortableJS adapter', () => {
     const { Ctor, options } = createFakeSortable()
     const { ctx, emit } = createContext(source, { transfer: { group: 'g', clone: false, canAccept: () => true } })
     createSortableJsInstance(Ctor, ctx)
+    const destination = createFakeSortable()
+    createSortableJsInstance(destination.Ctor, createContext(target, { transfer: ctx.transfer }).ctx)
 
     const item = source.children[1] as HTMLElement
     options().onStart!(sortableEvent({ item }))
@@ -214,7 +222,7 @@ describe('SortableJS adapter', () => {
       expect(text(source)).toBe('<!--[-->abcd<!--]-->')
       expect(text(target)).toBe('<!--[-->xy<!--]-->')
     })
-    options().onEnd!(sortableEvent({ item, from: source, to: target, newDraggableIndex: 1 }))
+    options().onEnd!(dropEvent(target, { item, from: source, newDraggableIndex: 1 }))
     expect(emit.drop).toHaveBeenCalledWith(1, 1, target)
   })
 
@@ -224,6 +232,8 @@ describe('SortableJS adapter', () => {
     const { Ctor, options } = createFakeSortable()
     const { ctx, emit } = createContext(source, { transfer: { group: 'g', clone: true, canAccept: () => true } })
     createSortableJsInstance(Ctor, ctx)
+    const destination = createFakeSortable()
+    createSortableJsInstance(destination.Ctor, createContext(target, { transfer: ctx.transfer }).ctx)
 
     const item = source.children[0] as HTMLElement
     options().onStart!(sortableEvent({ item }))
@@ -233,7 +243,7 @@ describe('SortableJS adapter', () => {
     source.insertBefore(clone, item)
     target.appendChild(item)
 
-    options().onEnd!(sortableEvent({ item, clone, from: source, to: target, newDraggableIndex: 0 }))
+    options().onEnd!(dropEvent(target, { item, clone, from: source, newDraggableIndex: 0 }))
     expect(text(source)).toBe('<!--[-->abcd<!--]-->')
     expect(source.contains(clone)).toBe(false)
     expect(target.children).toHaveLength(0)

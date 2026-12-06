@@ -117,7 +117,7 @@ describe('useSortable (engine-agnostic core)', () => {
     contexts[0]!.emit.drop(0, 2)
     expect(list.value).toBe(before)
     expect(onReorder).not.toHaveBeenCalled()
-    expect(onEnd).toHaveBeenCalledWith({ item: { id: 1 }, oldIndex: 0, newIndex: 0, canceled: false })
+    expect(onEnd).toHaveBeenCalledWith({ item: { id: 1 }, oldIndex: 0, newIndex: 0, canceled: true })
     // move() is for code, not for the user's drags.
     api().move(0, 2)
     expect(ids(list)).toEqual([2, 3, 1])

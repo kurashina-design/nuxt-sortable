@@ -1,0 +1,137 @@
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { createPage, setup, url } from '@nuxt/test-utils/e2e'
+import type { Locator, Page } from 'playwright-core'
+
+type Point = { x: number, y: number }
+
+describe('drop behavior parity', async () => {
+  await setup({
+    rootDir: fileURLToPath(new URL('../fixtures/basic', import.meta.url)),
+    browser: true,
+  })
+
+  async function open(engine: string) {
+    const problems: string[] = []
+    const page = await createPage()
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' || msg.type() === 'warning')
+        problems.push(msg.text())
+    })
+    page.on('pageerror', error => problems.push(error.message))
+    await page.goto(url(`/parity?engine=${engine}`), { waitUntil: 'networkidle' })
+    await page.waitForTimeout(300)
+    return { page, problems }
+  }
+
+  async function dragTo(page: Page, source: Locator, to: Point, beforeRelease?: () => Promise<void>) {
+    const s = (await source.boundingBox())!
+    const from = { x: s.x + Math.min(20, s.width / 2), y: s.y + s.height / 2 }
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x + 3, from.y + 3, { steps: 4 })
+    for (let i = 1; i <= 20; i++) {
+      await page.mouse.move(from.x + ((to.x - from.x) * i) / 20, from.y + ((to.y - from.y) * i) / 20)
+      await page.waitForTimeout(25)
+    }
+    for (let i = 0; i < 6; i++) {
+      await page.mouse.move(to.x + (i % 2), to.y)
+      await page.waitForTimeout(40)
+    }
+    await beforeRelease?.()
+    await page.mouse.up()
+    await page.waitForTimeout(300)
+  }
+
+  async function point(locator: Locator, part: 'top' | 'bottom' | 'middle' = 'middle'): Promise<Point> {
+    const box = (await locator.boundingBox())!
+    const y = part === 'top' ? box.y + 6 : part === 'bottom' ? box.y + box.height - 6 : box.y + box.height / 2
+    return { x: box.x + Math.min(20, box.width / 2), y }
+  }
+
+  const item = (page: Page, list: string, id: string) =>
+    page.getByTestId(list).locator('.nuxt-sortable-item', { hasText: new RegExp(`^\\s*${id}\\s*$`) })
+
+  const over = (page: Page) => page.getByTestId('over').textContent()
+  const expectNoTarget = async (page: Page) => {
+    expect.soft(await over(page)).toBe('[null,null,null]')
+  }
+  const initial = 'a0,a1,a2,a3|b0,b1|p0,p1'
+
+  type Case = (page: Page) => Promise<void>
+  const cases: Record<string, Case> = {
+    'reorder a0 after a2': async page => dragTo(page, item(page, 'a', 'a0'), await point(item(page, 'a', 'a2'), 'bottom')),
+    'drop a1 back in place': async (page) => {
+      const p = await point(item(page, 'a', 'a1'))
+      await dragTo(page, item(page, 'a', 'a1'), { x: p.x + 2, y: p.y + 2 })
+    },
+    'drop a1 outside every list (passing over a3)': async (page) => {
+      const waypoint = await point(item(page, 'a', 'a3'))
+      const s = (await item(page, 'a', 'a1').boundingBox())!
+      await page.mouse.move(s.x + 20, s.y + 20)
+      await page.mouse.down()
+      for (let i = 1; i <= 20; i++) {
+        await page.mouse.move(s.x + 20, s.y + 20 + ((waypoint.y - s.y - 20) * i) / 20)
+        await page.waitForTimeout(25)
+      }
+      for (let i = 1; i <= 20; i++) {
+        await page.mouse.move(s.x + 20 + 600 * i / 20, waypoint.y + 300 * i / 20)
+        await page.waitForTimeout(25)
+      }
+      await page.waitForTimeout(200)
+      await expectNoTarget(page)
+      await page.mouse.up()
+      await page.waitForTimeout(300)
+    },
+    'Escape while dragging a1 over a3': async page => dragTo(page, item(page, 'a', 'a1'), await point(item(page, 'a', 'a3'), 'bottom'), async () => {
+      await page.keyboard.press('Escape')
+      await page.waitForTimeout(200)
+    }),
+    'move a0 to b between b0 and b1': async page => dragTo(page, item(page, 'a', 'a0'), await point(item(page, 'b', 'b0'), 'bottom'), async () => {
+      expect.soft(await over(page)).toBe('[null,1,null]')
+    }),
+    'move a3 to b (refused by can-drop)': async page => dragTo(page, item(page, 'a', 'a3'), await point(item(page, 'b', 'b1')), () => expectNoTarget(page)),
+    'drag p0 below p1 (reorder false)': async page => dragTo(page, item(page, 'p', 'p0'), await point(item(page, 'p', 'p1'), 'bottom'), () => expectNoTarget(page)),
+    'copy p0 to the top of a (clone)': async page => dragTo(page, item(page, 'p', 'p0'), await point(item(page, 'a', 'a0'), 'top'), async () => {
+      expect.soft(await over(page)).toBe('[0,null,null]')
+    }),
+    'move a0 into p (refuses all)': async page => dragTo(page, item(page, 'a', 'a0'), await point(item(page, 'p', 'p0')), () => expectNoTarget(page)),
+  }
+
+  const canceled = (list: string, id: string, index: number) => [
+    `${list}.start(item=${id} index=${index})`,
+    `${list}.end(item=${id} oldIndex=${index} newIndex=${index} canceled=true)`,
+  ]
+  const expected: [string, string[]][] = [
+    ['a1,a2,a0,a3|b0,b1|p0,p1', ['a.start(item=a0 index=0)', 'a.reorder(item=a0 oldIndex=0 newIndex=2)', 'a.end(item=a0 oldIndex=0 newIndex=2 canceled=false)']],
+    [initial, ['a.start(item=a1 index=1)', 'a.end(item=a1 oldIndex=1 newIndex=1 canceled=false)']],
+    [initial, canceled('a', 'a1', 1)],
+    [initial, canceled('a', 'a1', 1)],
+    ['a1,a2,a3|b0,a0,b1|p0,p1', ['a.start(item=a0 index=0)', 'a.send(item=a0 from=a to=b oldIndex=0 newIndex=1)', 'b.receive(item=a0 from=a to=b oldIndex=0 newIndex=1)', 'a.end(item=a0 oldIndex=0 newIndex=1 canceled=false)']],
+    [initial, canceled('a', 'a3', 3)],
+    [initial, canceled('p', 'p0', 0)],
+    ['p0-copy1,a0,a1,a2,a3|b0,b1|p0,p1', ['p.start(item=p0 index=0)', 'p.send(item=p0 from=p to=a oldIndex=0 newIndex=0)', 'a.receive(item=p0-copy1 from=p to=a oldIndex=0 newIndex=0)', 'p.end(item=p0 oldIndex=0 newIndex=0 canceled=false)']],
+    [initial, canceled('a', 'a0', 0)],
+  ]
+
+  Object.entries(cases).forEach(([name, run], index) => {
+    it.each(['list', 'virtual', 'fallback'])(`${name} [%s]`, async (engine) => {
+      const { page, problems } = await open(engine)
+      try {
+        await run(page)
+        const [state, log] = expected[index]!
+        expect.soft(await page.getByTestId('state').textContent()).toBe(state)
+        expect.soft(await page.getByTestId('log').textContent()).toBe(log.join('\n'))
+        await expectNoTarget(page)
+        for (const [column, ids] of state.split('|').entries()) {
+          const rows = page.getByTestId(['a', 'b', 'p'][column]!).locator('.nuxt-sortable-item')
+          expect.soft((await rows.allTextContents()).map(text => text.trim())).toEqual(ids.split(','))
+        }
+        expect(problems).toEqual([])
+      }
+      finally {
+        await page.close()
+      }
+    })
+  })
+})

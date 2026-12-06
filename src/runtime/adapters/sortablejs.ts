@@ -10,6 +10,26 @@ import type { EngineAdapter, EngineContext, EngineInstance, ResolvedEngineOption
  */
 
 type SortableOptions = Sortable.Options
+type SortableEvent = Sortable.SortableEvent & { originalEvent?: Event }
+
+const lists = new WeakMap<Element, EngineContext>()
+const updateDrag = new WeakMap<HTMLElement, () => void>()
+
+function listAt(element: EventTarget | null): EngineContext | undefined {
+  for (let node = element instanceof Element ? element : null; node; node = node.parentElement) {
+    const list = lists.get(node)
+    if (list)
+      return list
+  }
+}
+
+function hitTest(document: Document, event: Event): EventTarget | null {
+  if (event.type === 'dragover' || event.type === 'drop')
+    return event.target
+  const touch = (event as TouchEvent).changedTouches?.[0]
+  const point = touch ?? (event as MouseEvent)
+  return document.elementFromPoint(point.clientX, point.clientY)
+}
 
 /** Callbacks the adapter relies on. User `engineOptions` with these names are chained, never replace them. */
 const RESERVED_CALLBACKS = ['onStart', 'onEnd', 'onChange', 'onClone', 'setData'] as const
@@ -52,8 +72,72 @@ export function createSortableJsInstance(SortableCtor: typeof Sortable, ctx: Eng
   let dragged: HTMLElement | null = null
   let originalNext: Node | null = null
   let startIndex = -1
+  let hovered: EngineContext | undefined
+  let shown: EngineContext | undefined
+  let escaped = false
+  let tracking: AbortController | undefined
   // In clone mode, SortableJS leaves a copy of the dragged element in this list when it moves to another.
   let cloned: HTMLElement | null = null
+
+  function accepts(list: EngineContext | undefined): list is EngineContext {
+    if (!list || list.options.disabled)
+      return false
+    if (list === ctx)
+      return ctx.options.reorder
+    return !!transfer && list.transfer?.group === transfer.group && list.transfer.canAccept()
+  }
+
+  function showOver(list?: EngineContext, index?: number) {
+    if (shown && shown !== list)
+      shown.emit.over(null)
+    shown = list
+    if (list && index !== undefined)
+      list.emit.over(index)
+  }
+
+  function refreshOver() {
+    if (!escaped && dragged && accepts(hovered) && dragged.parentElement === hovered.container) {
+      const index = hovered.getIndex(dragged)
+      if (index >= 0) {
+        showOver(hovered, index)
+        return
+      }
+    }
+    showOver()
+  }
+
+  function trackDrag() {
+    const document = container.ownerDocument
+    tracking = new AbortController()
+    const listener = { capture: true, signal: tracking.signal, passive: true }
+    const track = (event: Event) => {
+      hovered = listAt(hitTest(document, event))
+      refreshOver()
+    }
+    for (const type of ['dragover', 'pointermove', 'mousemove', 'touchmove'])
+      document.addEventListener(type, track, listener)
+    document.addEventListener('dragleave', (event) => {
+      if (!event.relatedTarget && (event.target === document.documentElement || event.target === document.body)) {
+        hovered = undefined
+        refreshOver()
+      }
+    }, listener)
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        escaped = true
+        showOver()
+      }
+    }, listener)
+  }
+
+  function stopTracking() {
+    tracking?.abort()
+    tracking = undefined
+    if (dragged)
+      updateDrag.delete(dragged)
+    hovered = undefined
+    showOver()
+  }
 
   function removeClone() {
     if (cloned && cloned !== dragged)
@@ -105,26 +189,36 @@ export function createSortableJsInstance(SortableCtor: typeof Sortable, ctx: Eng
       originalNext = evt.item.nextSibling
       // SortableJS only runs on fully rendered lists, so DOM order equals data order.
       startIndex = ctx.getIndex(evt.item)
+      escaped = false
+      hovered = shown = ctx
+      updateDrag.set(evt.item, refreshOver)
+      trackDrag()
       emit.start(startIndex)
       ;(user.onStart as SortableOptions['onStart'])?.(evt)
     },
     onChange(evt) {
-      // While the item is over another list, it has no position in this one.
-      const inThisList = !evt.to || evt.to === container
-      emit.over(inThisList ? (evt.newDraggableIndex ?? null) : null)
+      // This callback belongs to the list that received the DOM node, which may not be its source.
+      updateDrag.get(evt.item)?.()
       ;(user.onChange as SortableOptions['onChange'])?.(evt)
     },
-    onEnd(evt) {
-      // `newDraggableIndex` is the position in the list where the item was dropped.
-      const target = evt.to && evt.to !== container ? evt.to : undefined
+    onEnd(evt: SortableEvent) {
+      // The engine reports the last DOM position even after a rejected drop or a native dragend.
+      const release = evt.originalEvent
+      const target = release && ['drop', 'pointerup', 'mouseup', 'touchend'].includes(release.type)
+        ? listAt(hitTest(container.ownerDocument, release))
+        : undefined
+      const accepted = !escaped && accepts(target) && target.container === evt.to
+      const to = evt.newDraggableIndex ?? startIndex
+      stopTracking()
       cloned ??= evt.clone ?? null
       removeClone()
       restoreDom()
-      const to = evt.newDraggableIndex ?? startIndex
       dragged = null
       originalNext = null
-      if (target)
-        emit.drop(startIndex, to, target)
+      if (!accepted)
+        emit.cancel()
+      else if (target.container !== container)
+        emit.drop(startIndex, to, target.container)
       else
         emit.drop(startIndex, to)
       ;(user.onEnd as SortableOptions['onEnd'])?.(evt)
@@ -136,6 +230,7 @@ export function createSortableJsInstance(SortableCtor: typeof Sortable, ctx: Eng
       !(RESERVED_CALLBACKS as readonly string[]).includes(key) && !(OWNED_OPTIONS as readonly string[]).includes(key)),
   )
   const sortable = SortableCtor.create(container, { ...passthrough, ...own })
+  lists.set(container, ctx)
 
   return {
     update(options) {
@@ -147,7 +242,9 @@ export function createSortableJsInstance(SortableCtor: typeof Sortable, ctx: Eng
       // SortableJS discovers items from the container on each drag; nothing to do.
     },
     destroy() {
+      lists.delete(container)
       if (dragged) {
+        stopTracking()
         removeClone()
         restoreDom()
         dragged = null

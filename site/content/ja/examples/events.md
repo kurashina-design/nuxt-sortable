@@ -13,6 +13,6 @@ uses: ["@start", "@reorder", "@end"]
 |---|---|---|
 | `start` | ドラッグが始まったとき | `{ item, index }` |
 | `reorder` | 順番が変わったとき。配列はもう置き換わっています。 | `{ item, oldIndex, newIndex }` |
-| `end` | ドラッグが終わったとき。順番が変わったかどうかに関係なく発生します。 | `{ item, oldIndex, newIndex, canceled }` |
+| `end` | ドラッグが終わったとき。取り消しでは元の位置を保ち、`canceled: true` を返します。受け入れるリストで元の位置に戻したときは `canceled: false` です。 | `{ item, oldIndex, newIndex, canceled }` |
 
 項目を元の位置にドロップすると、`end` は発生し、`reorder` は発生しません。

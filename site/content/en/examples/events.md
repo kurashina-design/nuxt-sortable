@@ -13,6 +13,6 @@ uses: ["@start", "@reorder", "@end"]
 |---|---|---|
 | `start` | A drag begins. | `{ item, index }` |
 | `reorder` | The order changed. The array has already been replaced. | `{ item, oldIndex, newIndex }` |
-| `end` | A drag finished, whether or not the order changed. | `{ item, oldIndex, newIndex, canceled }` |
+| `end` | A drag finished. A canceled drag keeps the original index and reports `canceled: true`. Dropping back in place in an accepting list reports `canceled: false`. | `{ item, oldIndex, newIndex, canceled }` |
 
 Drop an item where it started: `end` fires, `reorder` does not.

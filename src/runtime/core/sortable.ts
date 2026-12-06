@@ -416,7 +416,7 @@ export function createUseSortable(config: CreateUseSortableConfig) {
             dragItem = list.value[index]
             isDragging.value = true
             activeIndex.value = index
-            overIndex.value = index
+            overIndex.value = resolve().reorder ? index : null
             if (dragItem !== undefined && transferList)
               setActiveDrag({ source: transferList, item: dragItem })
             if (dragItem !== undefined)
@@ -435,13 +435,14 @@ export function createUseSortable(config: CreateUseSortableConfig) {
               return
             if (target && target !== el) {
               const moved = transferTo(target, from, to, item)
-              options.onEnd?.({ item, oldIndex: from, newIndex: moved ? to : from, canceled: false })
+              options.onEnd?.({ item, oldIndex: from, newIndex: moved ? to : from, canceled: !moved })
               return
             }
-            // Engines keep the order when `reorder` is off; this also covers a drop racing a prop change.
-            const newIndex = resolve().reorder ? to : from
-            move(from, newIndex)
-            options.onEnd?.({ item, oldIndex: from, newIndex, canceled: false })
+            // A prop change can invalidate a drop between hover and release.
+            const canceled = !resolve().reorder || !isIndex(list.value, from) || !isIndex(list.value, to)
+            if (!canceled)
+              move(from, to)
+            options.onEnd?.({ item, oldIndex: from, newIndex: canceled ? from : to, canceled })
           },
           cancel() {
             const item = dragItem

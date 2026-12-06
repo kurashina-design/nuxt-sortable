@@ -55,7 +55,11 @@ export interface SortableReorderEvent<T> {
 }
 
 export interface SortableEndEvent<T> extends SortableReorderEvent<T> {
-  /** `true` when the engine reported that the drag was cancelled (e.g. Escape). */
+  /**
+   * True when no list accepted the drop: outside every list, Escape, a refused drop,
+   * or a drop within a list with `reorder: false`. On cancellation, `newIndex === oldIndex`.
+   * Dropping back at the original position in an accepting list is not a cancellation.
+   */
   canceled: boolean
 }
 
@@ -175,6 +179,7 @@ export interface UseSortableReturn {
   /** Index of the dragged item, or `null`. */
   activeIndex: Readonly<Ref<number | null>>
   /** Index where the dragged item would land if dropped now, or `null`. */
+  /** Where the dragged item would land in this list. Resets to null when it cannot land here or the drag ends. */
   overIndex: Readonly<Ref<number | null>>
   /** Move an item programmatically (e.g. from an accessible "move up" button). */
   move: (from: number, to: number) => void
