@@ -110,7 +110,7 @@ export interface SortableAnnouncements<T> {
 export interface UseSortableOptions<T> extends SortableDefaults {
   /** Return `false` to prevent the item from being dragged. */
   canDrag?: (ctx: { item: T, index: number }) => boolean
-  /** Disable sorting. Reactive. */
+  /** Disable sorting: items cannot be dragged, and the list accepts no items from other lists. Reactive. */
   disabled?: MaybeRefOrGetter<boolean>
   /**
    * Whether items can be reordered inside this list. With `false`, items can still be dragged to other lists
@@ -178,7 +178,6 @@ export interface UseSortableReturn {
   isDragging: Readonly<Ref<boolean>>
   /** Index of the dragged item, or `null`. */
   activeIndex: Readonly<Ref<number | null>>
-  /** Index where the dragged item would land if dropped now, or `null`. */
   /** Where the dragged item would land in this list. Resets to null when it cannot land here or the drag ends. */
   overIndex: Readonly<Ref<number | null>>
   /** Move an item programmatically (e.g. from an accessible "move up" button). */
