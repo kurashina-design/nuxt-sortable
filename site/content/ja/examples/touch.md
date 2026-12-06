@@ -1,6 +1,6 @@
 ---
 title: "タッチ：長押しで開始"
-description: "スマートフォンでは、長押ししてからドラッグが始まります。スワイプでのスクロールはそのまま使えます。"
+description: "通常リストでタッチ時の長押しを指定する例です。"
 demo: touch
 category: control
 order: 5
@@ -13,4 +13,4 @@ uses: ["activation"]
 - `activation.tolerance` は、待っている間に指が動いても取り消さない距離（ピクセル）です。
 - `activation.touchOnly` を付けると、待ち時間はタッチのときだけになり、マウスではすぐにドラッグできます。
 
-`activation` はベストエフォートです。`<SortableVirtualList>` はブラウザー自身のドラッグの操作を使うので、これを無視し、開発中に一度だけ警告を出します。[エンジンとオプション](/ja/docs/engines)を見てください。
+この通常リストでは `activation` でタッチ時の待ち時間を指定します。対応は設定項目や入力方式によって異なり、仮想リストではブラウザー標準の操作が使われます。[対応表](/ja/docs/engines)を参照してください。

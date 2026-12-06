@@ -9,16 +9,27 @@ const photos = ref([
   { id: 7, label: 'Blossom', color: 'bg-pink-400' },
   { id: 8, label: 'Meadow', color: 'bg-lime-500' },
 ])
+const columns = ref(4)
+onMounted(() => {
+  const query = window.matchMedia('(min-width: 640px)')
+  const update = () => {
+    columns.value = query.matches ? 4 : 2
+  }
+  update()
+  query.addEventListener('change', update)
+  onBeforeUnmount(() => query.removeEventListener('change', update))
+})
 // Site helper: shows these variables live next to the demo.
-useDemoState({ photos })
+useDemoState({ columns, photos })
 </script>
 
 <template>
-  <!-- No axis: items wrap into rows, and the engine follows the layout. -->
   <SortableList
     v-model="photos"
     :get-key="photo => photo.id"
-    class="grid grid-cols-2 gap-3 sm:grid-cols-4"
+    :columns="columns"
+    :gap="8"
+    keyboard
   >
     <template #default="{ item, isActive }">
       <div

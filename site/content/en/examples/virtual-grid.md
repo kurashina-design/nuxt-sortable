@@ -16,4 +16,4 @@ uses: ["columns", "gap", "keyboard"]
 - `columns` is reactive. Here it follows the screen width. Narrow the window to see 2 columns.
 - With `keyboard`, <kbd>←</kbd> / <kbd>→</kbd> move by one photo and <kbd>↑</kbd> / <kbd>↓</kbd> by a row.
 
-For a short grid, `<SortableList>` with CSS grid classes is simpler. See [Grid](/examples/grid).
+A [regular grid](/examples/grid) uses the same `columns` and `gap`.

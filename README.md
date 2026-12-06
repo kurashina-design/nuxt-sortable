@@ -16,12 +16,11 @@ A maintained alternative to the abandoned Vue.Draggable / vue.draggable.next, bu
 - **SSR-safe**: no `<ClientOnly>` needed. Drag engines are only loaded and created on the client after mount, and destroyed on unmount.
 - **Components and a composable**: `<SortableList>`, `<SortableVirtualList>` and `useSortable`, all auto-imported.
 - **Virtual scrolling**: `<SortableVirtualList>` sorts lists with tens of thousands of items and auto-scrolls while dragging. It is opt-in.
-- **Between lists**: lists with the same `group` exchange items by dragging, or copy them with `clone`. Each list keeps its own array.
+- **Between lists**: lists with the same `group` exchange or copy items and each keeps its own array. Moving or copying between regular and virtual lists is unsupported in this version.
 - **Keyboard sorting**: pick up, move and drop items with the keyboard, with screen reader announcements. Opt-in with `keyboard`.
-- **One API**: both components share the same props, events, slots and exposed methods.
+- **One sorting API**: use the same props, slots, events, methods and `v-model` with either list. The same supported actions produce the same results. Virtual lists add scroll controls, and presentation and best-effort support can vary.
 - **Works with `v-model`**: the bound array is replaced with a reordered copy, so `defineModel()` and `v-model` just work.
 - **Vue stays in charge of the DOM**: engines only report *what moved where*. The module updates your array, and Vue re-renders.
-- **Engine-agnostic API**: options, events and types never expose the underlying engine. Engines can be replaced in a future major version without redesigning your code.
 
 ## Requirements
 
@@ -78,7 +77,7 @@ const tasks = ref([
 - [Components](https://nuxt-sortable.kurashina.jp/docs/components): props, events, slots and exposed methods of `<SortableList>` and `<SortableVirtualList>`.
 - [useSortable](https://nuxt-sortable.kurashina.jp/docs/composable): the composable for your own markup.
 - [Virtual list](https://nuxt-sortable.kurashina.jp/docs/virtual-list): setup of the opt-in `<SortableVirtualList>`.
-- [Engines and options](https://nuxt-sortable.kurashina.jp/docs/engines): best-effort options and `engineOptions`.
+- [Engines and options](https://nuxt-sortable.kurashina.jp/docs/engines): support for best-effort options.
 - [Scope and limitations](https://nuxt-sortable.kurashina.jp/docs/limitations): what is supported, planned and out of scope.
 - [Migrating from vuedraggable](https://nuxt-sortable.kurashina.jp/docs/migration): props, slots and events of vuedraggable mapped to `<SortableList>`.
 

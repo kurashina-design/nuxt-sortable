@@ -34,7 +34,7 @@
     },
     "engine": {
       "title": "Engine-agnostic API",
-      "description": "Options and events never expose the underlying drag engine, so engines can be replaced without redesigning your code."
+      "description": "Use the same sorting code for regular and virtual lists. Props, slots, events and v-model keep the same contract when the underlying engine changes."
     },
     "autoImport": {
       "title": "Auto-imported",

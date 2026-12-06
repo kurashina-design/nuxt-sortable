@@ -9,7 +9,7 @@ uses: ["SortableVirtualList", "estimate-size", "scrollToIndex()"]
 
 ## How it works
 
-- `<SortableVirtualList>` has the same props, events and slot as `<SortableList>`, plus `estimate-size` and `overscan`.
+- The sorting API is shared with the regular list. Virtualization adds rendering options such as `estimate-size` and `overscan`.
 - The component is the scroll container. Give it a fixed height (`h-96` here).
 - Drag a row toward the top or bottom edge: the list scrolls, and you can drop far away.
 - The template ref also exposes `scrollToIndex(index)`. `move()` scrolls to the moved row by itself.

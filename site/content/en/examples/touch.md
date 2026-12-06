@@ -1,6 +1,6 @@
 ---
 title: "Touch: press and hold"
-description: "On phones, start a drag only after holding, so swiping still scrolls the page."
+description: "Request a touch-only hold delay in a regular list."
 demo: touch
 category: control
 order: 5
@@ -13,4 +13,4 @@ uses: ["activation"]
 - `activation.tolerance` lets the finger move a few pixels during the delay without cancelling.
 - `activation.touchOnly` applies the delay only to touch input, so a mouse drags at once.
 
-`activation` is best-effort. `<SortableVirtualList>` uses the browser's own drag gesture and ignores it, with a one-time warning in development. See [Engines and options](/docs/engines).
+This regular-list demo requests a touch-only delay using `activation`. Support varies by option and input. The virtual list uses the browser’s native gesture. See the [support table](/docs/engines).

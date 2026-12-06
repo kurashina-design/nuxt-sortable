@@ -15,4 +15,4 @@ uses: ["#preview"]
 - The row itself stays in the list. Style it with `isActive` (here, faded).
 - `<SortableVirtualList>` has the same slot.
 
-This is best-effort. With SortableJS (`<SortableList>`, `useSortable`), touch screens show SortableJS's own copy of the item instead. The browser may also make the image a little transparent.
+Both components use this best-effort slot when the browser supports a custom drag image. A regular list on touch may show its default drag image.

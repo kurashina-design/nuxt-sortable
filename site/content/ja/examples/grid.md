@@ -4,13 +4,13 @@ description: "写真の一覧のように、何行にも折り返すカードで
 demo: grid
 category: basics
 order: 4
-uses: ["isActive"]
+uses: ["columns", "gap", "keyboard"]
 ---
 
 ## しくみ
 
-- `axis` は指定しません。エンジンが実際のレイアウトに合わせるので、行をまたいで動かせます。
-- 配列は1次元のままです。グリッドは CSS（`grid-cols-*`）だけで作っています。
+- `columns` で1行の項目数、`gap` で行と列の間隔（ピクセル）を指定します。この例では画面幅に合わせて列数が変わります。
+- 配列は1次元のままです。縦グリッドでは、キーの左右で1項目、上下で1行動かします。
 - スロットの `isActive` で、ドラッグ中のカードを目立たせています。
 
-項目が数千件あるときは、`<SortableVirtualList>` の `columns` を使ってください。[仮想グリッド](/ja/examples/virtual-grid)を見てください。
+項目が数千件ある場合も、[仮想グリッド](/ja/examples/virtual-grid)で同じ `columns` と `gap` を使えます。

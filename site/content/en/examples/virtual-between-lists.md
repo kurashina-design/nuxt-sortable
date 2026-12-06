@@ -13,4 +13,4 @@ uses: ["group", "list-id", "@receive"]
 - The list under the pointer draws the drop line, even when the item comes from another list. Rows are never moved while dragging.
 - Each list auto-scrolls when the pointer is near its edge, so a row can be dropped anywhere in a long list.
 - Dropping in the empty space below the last row adds the item at the end. An empty list takes it as its first item.
-- A `<SortableVirtualList>` exchanges items only with other `<SortableVirtualList>`s, not with a `<SortableList>`.
+- Moving or copying between regular and virtual lists is unsupported in this version.

@@ -9,7 +9,7 @@ uses: ["SortableVirtualList", "estimate-size", "scrollToIndex()"]
 
 ## しくみ
 
-- `<SortableVirtualList>` は `<SortableList>` と同じ props、イベント、スロットを持ち、`estimate-size` と `overscan` が加わります。
+- 並べ替え API は通常リストと共通です。仮想リストには `estimate-size` や `overscan` などの描画用の設定が加わります。
 - コンポーネント自身がスクロールする箱です。高さを決めてください（ここでは `h-96`）。
 - 行を上や下の端に向けてドラッグすると、リストがスクロールし、遠くにドロップできます。
 - テンプレート参照では `scrollToIndex(index)` も使えます。`move()` は、動かした行まで自分でスクロールします。

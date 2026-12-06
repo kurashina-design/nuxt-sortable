@@ -10,7 +10,7 @@ uses: ["keyboard", "announcements"]
 ## How it works
 
 - `keyboard` makes each item focusable. <kbd>Space</kbd> or <kbd>Enter</kbd> picks up the focused item, the arrow keys (and <kbd>Home</kbd> / <kbd>End</kbd>) move it, <kbd>Space</kbd> or <kbd>Enter</kbd> drops it, and <kbd>Escape</kbd> puts it back.
-- The array changes with every key press, so you see the item move. `@reorder` fires once, on drop, with the start and end positions. Watch the variables and events next to the demo.
+- Moving the item with the keys updates the array provisionally. Escape restores the order at pickup and `end` reports `canceled: true`. `@reorder` fires once on drop if the position changed.
 - Each step is announced through a visually hidden live region. Each item also carries the instructions as its description.
 - It works the same in `<SortableVirtualList>`, where the list scrolls to the moved item. See [Page scrolling](/examples/virtual-window).
 

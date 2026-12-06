@@ -16,4 +16,4 @@ uses: ["columns", "gap", "keyboard"]
 - `columns` はリアクティブです。ここでは画面の幅に合わせています。ウィンドウを狭くすると2列になります。
 - `keyboard` を付けると、<kbd>←</kbd> / <kbd>→</kbd> で1枚、<kbd>↑</kbd> / <kbd>↓</kbd> で1行動かせます。
 
-項目の少ないグリッドなら、CSS のグリッドのクラスと `<SortableList>` を使うほうが簡単です。[グリッド](/ja/examples/grid)を見てください。
+項目の少ない[通常のグリッド](/ja/examples/grid)でも同じ `columns` と `gap` を使えます。[グリッド](/ja/examples/grid)を見てください。
