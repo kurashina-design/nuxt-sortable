@@ -1,6 +1,7 @@
 import type { CleanupFn } from '@atlaskit/pragmatic-drag-and-drop/types'
 import type { Edge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/types'
 import type { DropIndicatorHint, EngineAdapter, EngineContext, EngineInstance } from '../core/engine'
+import { reorderAxis } from '../core/grid'
 
 /**
  * Pragmatic drag and drop adapter. Together with `../adapters/sortablejs.ts`, this is the only place
@@ -69,7 +70,7 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
   // Last destination over an item. Kept while the pointer crosses the space between items.
   let lastDestination: Destination | null = null
 
-  const axis = () => (ctx.options.axis === 'horizontal' ? 'horizontal' : 'vertical')
+  const axis = () => reorderAxis(ctx.options.axis, ctx.options.columns)
   const isOwn = (data: Record<string | symbol, unknown>) => data[INSTANCE] === instanceId
   const group = ctx.transfer?.group
   /** A drag from another list of this list's group. */
@@ -158,17 +159,20 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
   function destinationOverList(input: { clientX: number, clientY: number } | undefined): Destination | null {
     const last = ctx.getCount() - 1
     if (input && last >= 0) {
-      const horizontal = axis() === 'horizontal'
+      // In a grid, the first and last lanes are separated along the layout axis.
+      // Crossing the edge of a single item along the reorder axis doesn't leave the grid.
+      const horizontal = ctx.options.axis === 'horizontal'
       const pointer = horizontal ? input.clientX : input.clientY
+      const reorderHorizontal = axis() === 'horizontal'
       for (const el of ctx.getItems()) {
         const index = ctx.getIndex(el)
         if (index !== 0 && index !== last)
           continue
         const rect = el.getBoundingClientRect()
         if (index === last && pointer >= (horizontal ? rect.right : rect.bottom))
-          return destinationOverItem(last, horizontal ? 'right' : 'bottom')
+          return destinationOverItem(last, reorderHorizontal ? 'right' : 'bottom')
         if (index === 0 && pointer <= (horizontal ? rect.left : rect.top))
-          return destinationOverItem(0, horizontal ? 'left' : 'top')
+          return destinationOverItem(0, reorderHorizontal ? 'left' : 'top')
       }
     }
     return lastDestination
@@ -195,7 +199,7 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
     if (target.data[LIST]) {
       if (count === 0)
         return { to: 0, hint: null }
-      const horizontal = axis() === 'horizontal'
+      const horizontal = ctx.options.axis === 'horizontal'
       const pointer = input ? (horizontal ? input.clientX : input.clientY) : undefined
       for (const el of ctx.getItems()) {
         const index = ctx.getIndex(el)
@@ -338,7 +342,6 @@ export const pragmaticAdapter: EngineAdapter = {
     // Native HTML5 drag and drop: activation is controlled by the browser.
     activationDelay: false,
     activationTolerance: false,
-    activationDistance: false,
     activationTouchOnly: false,
     animation: false,
     keyboard: false,

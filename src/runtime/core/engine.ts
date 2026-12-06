@@ -15,7 +15,8 @@ export interface ResolvedEngineOptions {
   itemSelector?: string
   handle?: string
   ignore?: string
-  axis?: SortableAxis
+  axis: SortableAxis
+  columns: number
   activation: SortableActivation
   animation?: number | false
   disabled: boolean
@@ -26,7 +27,6 @@ export interface ResolvedEngineOptions {
 export interface EngineCapabilities {
   activationDelay: boolean
   activationTolerance: boolean
-  activationDistance: boolean
   activationTouchOnly: boolean
   animation: boolean
   keyboard: boolean

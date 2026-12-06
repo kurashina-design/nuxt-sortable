@@ -355,6 +355,67 @@ describe('browser', async () => {
     expect(problems).toEqual([])
   })
 
+  it.each([
+    ['regular', false],
+    ['virtual', false],
+    ['regular', true],
+    ['virtual', true],
+  ])('uses the same grid coordinates, drag and keyboard rules (%s, horizontal=%s)', async (kind, horizontal) => {
+    const { page, problems } = await open(`/shared-grid?kind=${kind}&grid=1${horizontal ? '&axis=horizontal' : ''}`)
+    const rows = page.getByTestId('list').locator('.nuxt-sortable-item')
+    const origin = (await rows.first().boundingBox())!
+    const layout = await Promise.all([0, 1, 2, 3, 4].map(async (i) => {
+      const box = (await rows.nth(i).boundingBox())!
+      return horizontal
+        ? [Math.round(box.y - origin.y), Math.round(box.x - origin.x), Math.round(box.height)]
+        : [Math.round(box.x - origin.x), Math.round(box.y - origin.y), Math.round(box.width)]
+    }))
+    const size = horizontal ? 69 : 104
+    const step = size + 8
+    expect(layout).toEqual([[0, 0, size], [step, 0, size], [step * 2, 0, size], [step * 3, 0, size], [0, 68, size]])
+    const target = (await rows.nth(2).boundingBox())!
+    await dragToPoint(page, rows.first(), horizontal
+      ? { x: target.x + 18, y: target.y + target.height - 6 }
+      : { x: target.x + target.width - 6, y: target.y + 18 })
+    expect(await text(page, 'grid-data')).toBe('1,2,0,3,4,5,6,7')
+    await page.getByTestId('columns').click()
+    const nextRow = (await rows.nth(2).boundingBox())!
+    expect(Math.round(nextRow.x - origin.x)).toBe(horizontal ? 68 : 0)
+    expect(Math.round(nextRow.y - origin.y)).toBe(horizontal ? 0 : 68)
+    await rows.first().focus()
+    for (const key of ['Space', ...(horizontal ? ['ArrowRight', 'ArrowDown'] : ['ArrowDown', 'ArrowRight']), 'Space'])
+      await page.keyboard.press(key)
+    expect(await text(page, 'grid-data')).toBe('2,0,3,1,4,5,6,7')
+    const across = (await rows.nth(5).boundingBox())!
+    await dragToPoint(page, rows.first(), horizontal
+      ? { x: across.x + 18, y: across.y + across.height - 6 }
+      : { x: across.x + across.width - 6, y: across.y + 18 }, async () => {
+      if (kind === 'virtual') {
+        const parent = page.getByTestId('list').locator('.nuxt-sortable-indicator').locator('..')
+        expect.soft(await parent.getAttribute('data-index', { timeout: 1000 })).toBe('5')
+      }
+    })
+    expect(await text(page, 'grid-data')).toBe('0,3,1,4,5,2,6,7')
+    expect(problems).toEqual([])
+  })
+
+  it.each([
+    ['regular', undefined],
+    ['virtual', undefined],
+    ['regular', 'horizontal'],
+    ['virtual', 'horizontal'],
+  ])('only accepts arrow keys on the list axis (%s, %s)', async (kind, axis) => {
+    const { page, problems } = await open(`/shared-grid?kind=${kind}${axis ? `&axis=${axis}` : ''}`)
+    await page.getByTestId('list').locator('.nuxt-sortable-item').first().focus()
+    await page.keyboard.press('Space')
+    await page.keyboard.press(axis ? 'ArrowDown' : 'ArrowRight')
+    expect(await text(page, 'grid-data')).toBe('0,1,2,3,4,5,6,7')
+    await page.keyboard.press(axis ? 'ArrowRight' : 'ArrowDown')
+    await page.keyboard.press('Space')
+    expect(await text(page, 'grid-data')).toBe('1,0,2,3,4,5,6,7')
+    expect(problems).toEqual([])
+  })
+
   /** Records what the engines pass to the browser's setDragImage. */
   async function recordDragImages(page: Page) {
     await page.evaluate(() => {

@@ -1,5 +1,6 @@
 import type Sortable from 'sortablejs'
 import type { EngineAdapter, EngineContext, EngineInstance, ResolvedEngineOptions } from '../core/engine'
+import { reorderAxis } from '../core/grid'
 
 /**
  * SortableJS adapter. This is the ONLY file allowed to depend on `sortablejs`.
@@ -51,11 +52,10 @@ export function toSortableOptions(options: ResolvedEngineOptions): SortableOptio
     animation: options.animation === false ? 0 : (options.animation ?? 0),
     // Keep native behaviour (focus, text selection) on ignored elements.
     preventOnFilter: false,
+    direction: reorderAxis(options.axis, options.columns),
   }
   if (options.handle)
     result.handle = options.handle
-  if (options.axis)
-    result.direction = options.axis
   if (a.delay !== undefined)
     result.delay = a.delay
   if (a.touchOnly !== undefined)
@@ -260,7 +260,6 @@ export const sortableJsAdapter: EngineAdapter = {
   capabilities: {
     activationDelay: true,
     activationTolerance: true,
-    activationDistance: false,
     activationTouchOnly: true,
     animation: true,
     // Native drags only: SortableJS draws its own copy of the item on touch screens.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { resolveOptions, unsupportedOptions } from '../../src/runtime/core/options'
-import { sortableJsAdapter, toSortableOptions } from '../../src/runtime/adapters/sortablejs'
+import { toSortableOptions } from '../../src/runtime/adapters/sortablejs'
+import { pragmaticAdapter } from '../../src/runtime/adapters/pragmatic'
 
 describe('resolveOptions', () => {
   it('lets per-call options override global defaults, ignoring undefined', () => {
@@ -19,13 +20,20 @@ describe('resolveOptions', () => {
 })
 
 describe('unsupportedOptions', () => {
-  it('reports options the SortableJS engine cannot honour', () => {
-    const resolved = resolveOptions(undefined, { activation: { distance: 5, delay: 100 } }, false)
-    expect(unsupportedOptions(resolved, sortableJsAdapter.capabilities)).toEqual(['activation.distance'])
+  it('reports unsupported activation fields and animation', () => {
+    const resolved = resolveOptions(undefined, { activation: { delay: 100, tolerance: 5, touchOnly: true }, animation: 100 }, false)
+    expect(unsupportedOptions(resolved, pragmaticAdapter.capabilities)).toEqual([
+      'activation.delay', 'activation.tolerance', 'activation.touchOnly', 'animation',
+    ])
   })
 })
 
 describe('toSortableOptions', () => {
+  it('uses the explicit default and reverses the reorder axis for grids', () => {
+    expect(toSortableOptions(resolveOptions(undefined, {}, false)).direction).toBe('vertical')
+    expect(toSortableOptions(resolveOptions(undefined, { columns: 4 }, false)).direction).toBe('horizontal')
+    expect(toSortableOptions(resolveOptions(undefined, { axis: 'horizontal', columns: 4 }, false)).direction).toBe('vertical')
+  })
   it('maps engine-agnostic options to SortableJS options', () => {
     const resolved = resolveOptions(undefined, {
       itemSelector: '.item',

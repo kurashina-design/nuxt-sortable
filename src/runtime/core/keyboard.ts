@@ -18,13 +18,13 @@ export type KeyboardAction
     | { type: 'cancel' }
 
 /**
- * Maps a key to an action. `holding`: an item is picked up. `axis` undefined accepts both arrow pairs.
+ * Maps a key to an action. `holding`: an item is picked up. The default axis is vertical.
  * In a grid (`columns` > 1), the arrows on `axis` move by one and the other arrows move by a row.
  */
 export function keyboardAction(
   event: KeyboardEvent,
   holding: boolean,
-  axis: 'vertical' | 'horizontal' | undefined,
+  axis: 'vertical' | 'horizontal' = 'vertical',
   columns = 1,
 ): KeyboardAction | null {
   if (event.altKey || event.ctrlKey || event.metaKey)
@@ -51,8 +51,8 @@ export function keyboardAction(
         return to < 0 || to >= count ? index : to
       } }
   }
-  const vertical = axis !== 'horizontal'
-  const horizontal = axis !== 'vertical'
+  const vertical = axis === 'vertical'
+  const horizontal = axis === 'horizontal'
   if ((vertical && event.key === 'ArrowUp') || (horizontal && event.key === 'ArrowLeft'))
     return { type: 'move', to: index => index - 1 }
   if ((vertical && event.key === 'ArrowDown') || (horizontal && event.key === 'ArrowRight'))

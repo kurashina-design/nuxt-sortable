@@ -1,10 +1,11 @@
 import type { EngineCapabilities, ResolvedEngineOptions } from './engine'
 import type { SortableActivation, SortableDefaults } from './types'
+import { gridColumns } from './grid'
 
 /** Merges global defaults with per-call options. Per-call values win; `undefined` does not override. */
 export function resolveOptions(
   defaults: SortableDefaults | undefined,
-  options: SortableDefaults,
+  options: SortableDefaults & { columns?: number },
   disabled: boolean,
   reorder = true,
 ): ResolvedEngineOptions {
@@ -15,7 +16,8 @@ export function resolveOptions(
     itemSelector: pick('itemSelector'),
     handle: pick('handle'),
     ignore: pick('ignore'),
-    axis: pick('axis'),
+    axis: pick('axis') ?? 'vertical',
+    columns: gridColumns(options.columns),
     animation: pick('animation'),
     activation: { ...stripUndefined(defaults?.activation), ...stripUndefined(options.activation) },
     disabled,
@@ -31,8 +33,6 @@ export function unsupportedOptions(options: ResolvedEngineOptions, caps: EngineC
     result.push('activation.delay')
   if (a.tolerance !== undefined && !caps.activationTolerance)
     result.push('activation.tolerance')
-  if (a.distance !== undefined && !caps.activationDistance)
-    result.push('activation.distance')
   if (a.touchOnly !== undefined && !caps.activationTouchOnly)
     result.push('activation.touchOnly')
   if (options.animation !== undefined && !caps.animation)

@@ -8,7 +8,7 @@ import type { MaybeRefOrGetter, Ref } from 'vue'
  * `engineOptions`, which carries no compatibility guarantee.
  */
 
-/** Layout direction of the list. When omitted, engines that can detect it do so; others assume `'vertical'`. */
+/** Layout direction of the list. Default: `'vertical'`. */
 export type SortableAxis = 'vertical' | 'horizontal'
 
 /**
@@ -20,8 +20,6 @@ export interface SortableActivation {
   delay?: number
   /** Pixels the pointer may move during `delay` without cancelling activation. */
   tolerance?: number
-  /** Pixels the pointer must move before a drag starts. */
-  distance?: number
   /** Apply `delay` only for touch input. */
   touchOnly?: boolean
 }
@@ -108,6 +106,8 @@ export interface SortableAnnouncements<T> {
 }
 
 export interface UseSortableOptions<T> extends SortableDefaults {
+  /** Items per grid lane. Affects drag and keyboard sorting; provide your own layout. Default: `1`. */
+  columns?: number
   /** Return `false` to prevent the item from being dragged. */
   canDrag?: (ctx: { item: T, index: number }) => boolean
   /** Disable sorting: items cannot be dragged, and the list accepts no items from other lists. Reactive. */
@@ -162,10 +162,9 @@ export interface UseSortableOptions<T> extends SortableDefaults {
   /** Called on this list when one of its items was dragged to another list (also with `clone`). */
   onSend?: (event: SortableTransferEvent<T>) => void
   /**
-   * Options passed to the underlying engine as-is.
-   *
-   * **Engine-specific, no compatibility guarantee.** They may stop working
-   * when the engine changes in a major release.
+   * Advanced engine-specific options. Module-owned settings and callbacks are protected.
+   * Using this option voids the module's guarantees for events, v-model and consistent behavior.
+   * Settings may stop working silently if the engine changes.
    */
   engineOptions?: Record<string, unknown>
 }
@@ -220,8 +219,15 @@ export interface SortableListProps<T> {
   clone?: (item: T) => T
   /** Whether this list accepts an item from another list of its `group`. Default: always. */
   canDrop?: (ctx: { item: T, from: SortableListHandle }) => boolean
-  /** Engine-specific, no compatibility guarantee. */
+  /** Advanced escape hatch with no behavior guarantee. Currently ignored by `<SortableVirtualList>`. */
   engineOptions?: Record<string, unknown>
+  /**
+   * Items per grid lane. Above `1`, a vertical list uses this many columns and a horizontal
+   * list uses this many rows. Reactive. Default: `1`.
+   */
+  columns?: number
+  /** Space between items in pixels, along both axes. Default: `0`. */
+  gap?: number
 }
 
 /** Props of `<SortableVirtualList>`: the shared props plus virtualization settings. */
@@ -236,14 +242,6 @@ export interface SortableVirtualListProps<T> extends SortableListProps<T> {
    * - `'window'`: the list grows to its full size and scrolls with the page.
    */
   scrollTarget?: 'self' | 'window'
-  /**
-   * Number of columns. Above `1`, items are laid out in a grid, row by row, and are reordered left/right
-   * (top/bottom with `axis: 'horizontal'`, where the columns become rows). Reactive. Default: `1`.
-   * In a grid, `estimateSize` is the estimated row height, and each row is as tall as its tallest item.
-   */
-  columns?: number
-  /** Space between items in pixels (between rows and between columns). Default: `0`. */
-  gap?: number
 }
 
 /** Events shared by both components. */

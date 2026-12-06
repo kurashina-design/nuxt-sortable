@@ -11,9 +11,11 @@ import type {
   SortableVirtualListProps,
 } from '../core/types'
 import { captureFocus } from '../core/focus'
+import { gridColumns } from '../core/grid'
 import { defaultAnnouncements } from '../core/keyboard'
 import { isIndex } from '../core/list'
 import { createVirtualSortable } from '../internal/engines-virtual'
+import { getGlobalDefaults } from '../internal/engines'
 
 const props = withDefaults(defineProps<SortableVirtualListProps<T>>(), {
   tag: 'div',
@@ -44,10 +46,11 @@ const INDEX_ATTRIBUTE = 'data-index'
 
 const scrollEl = useTemplateRef<HTMLElement>('scroll')
 const listEl = useTemplateRef<HTMLElement>('list')
-const horizontal = computed(() => props.axis === 'horizontal')
-const columns = computed(() => Math.max(1, Math.floor(props.columns)))
-// A grid virtualizes rows of `columns` items. Items are reordered across the other axis (left/right
-// in a vertical grid), so the engine and the keyboard use that axis.
+const defaults = getGlobalDefaults()
+const axis = computed(() => props.axis ?? defaults?.axis ?? 'vertical')
+const horizontal = computed(() => axis.value === 'horizontal')
+const columns = computed(() => gridColumns(props.columns))
+// A grid virtualizes one lane of items at a time.
 const grid = computed(() => columns.value > 1)
 const rowOf = (index: number) => (grid.value ? Math.floor(index / columns.value) : index)
 // Read once: the virtualizer for the window and the one for an element cannot be swapped later.
@@ -81,12 +84,10 @@ const { isDragging, activeIndex, overIndex, indicator, move: moveItem } = useVir
   disabled: () => props.disabled,
   reorder: () => props.reorder,
   getKey: props.getKey,
-  get axis() {
-    return grid.value ? (horizontal.value ? 'vertical' : 'horizontal') : props.axis
-  },
+  get axis() { return axis.value },
+  get columns() { return columns.value },
   activation: props.activation,
   animation: props.animation,
-  engineOptions: props.engineOptions,
   keyboard: props.keyboard,
   announcements: props.announcements,
   group: props.group,
@@ -100,7 +101,6 @@ const { isDragging, activeIndex, overIndex, indicator, move: moveItem } = useVir
   onSend: e => emit('send', e),
 }, {
   reveal: index => reveal(index),
-  columns: () => columns.value,
   preview: slots.preview ? () => previewEl.value : undefined,
   onPress: slots.preview
     ? (index, rect) => {

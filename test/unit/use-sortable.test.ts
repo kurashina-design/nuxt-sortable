@@ -17,7 +17,6 @@ function createFakeAdapter() {
     capabilities: {
       activationDelay: true,
       activationTolerance: true,
-      activationDistance: true,
       activationTouchOnly: true,
       animation: true,
       keyboard: false,
@@ -194,6 +193,18 @@ describe('keyboard sorting', () => {
     const spoken = () => document.querySelector('.nuxt-sortable-live-region')?.textContent?.trim()
     return { ...mounted, item, press, spoken }
   }
+
+  it('uses columns for keyboard sorting in caller-rendered markup', async () => {
+    const { list, item, press } = setup({ columns: 2 })
+    await flush()
+    const first = item(0)
+    await press(first, ' ')
+    await press(first, 'ArrowDown')
+    expect(ids(list)).toEqual([2, 3, 1])
+    await press(first, 'ArrowLeft')
+    await press(first, 'Enter')
+    expect(ids(list)).toEqual([2, 1, 3])
+  })
 
   it('picks up with Space, moves with the arrow keys, and drops with Enter', async () => {
     const onStart = vi.fn()

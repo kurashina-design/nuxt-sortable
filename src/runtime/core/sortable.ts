@@ -13,6 +13,7 @@ import type { Ref } from 'vue'
 import type { DropIndicatorHint, EngineAdapter, EngineInstance, EngineTransfer } from './engine'
 import { announce } from './announce'
 import { captureFocus } from './focus'
+import { reorderAxis } from './grid'
 import { announcementText, keyboardAction } from './keyboard'
 import { isIndex, moveItem } from './list'
 import { resolveOptions, unsupportedOptions } from './options'
@@ -45,8 +46,6 @@ export interface CreateUseSortableConfig {
 export interface UseSortableInternalOptions {
   /** Brings the item at `index` into view after a keyboard move (virtual lists scroll to it). */
   reveal?: (index: number) => void
-  /** Number of columns of a grid: the arrow keys across the reorder axis move by this many items. */
-  columns?: () => number
   /** The rendered drag preview (the `#preview` slot), for engines that can use a custom drag image. */
   preview?: () => HTMLElement | null | undefined
   /** An item was pressed: a drag may start. `rect` is the item element's box. */
@@ -172,7 +171,8 @@ export function createUseSortable(config: CreateUseSortableConfig) {
     }
 
     function onKeydown(el: HTMLElement, event: KeyboardEvent) {
-      const action = keyboardAction(event, held !== null, resolve().axis, internal.columns?.() ?? 1)
+      const { axis, columns } = resolve()
+      const action = keyboardAction(event, held !== null, reorderAxis(axis, columns), columns)
       if (!action)
         return
       if (!held) {
@@ -461,6 +461,10 @@ export function createUseSortable(config: CreateUseSortableConfig) {
           return
         }
         instance = created
+        const current = resolve()
+        if (current.columns !== resolved.columns || current.axis !== resolved.axis
+          || current.disabled !== resolved.disabled || current.reorder !== resolved.reorder)
+          created.update(current)
       }).catch((error: unknown) => {
         if (id === generation)
           container = undefined
@@ -510,8 +514,10 @@ export function createUseSortable(config: CreateUseSortableConfig) {
         }, { flush: 'post' })
       }
 
-      // `axis` can be a getter (a virtual grid changes it with its columns).
-      watch(() => [toValue(options.disabled), toValue(options.reorder), resolve().axis], () => instance?.update(resolve()))
+      watch(
+        () => [toValue(options.disabled), toValue(options.reorder), options.axis, options.columns],
+        () => instance?.update(resolve()),
+      )
       // Let item-based engines re-register items after Vue re-renders.
       watch(() => list.value.length, () => nextTick(() => instance?.refresh()), { flush: 'post' })
     }

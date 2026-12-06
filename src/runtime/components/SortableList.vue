@@ -8,13 +8,16 @@ import type {
   SortableListSlotProps,
 } from '../core/types'
 import { defaultAnnouncements } from '../core/keyboard'
-import { useSortableJs } from '../internal/engines'
+import { gridColumns } from '../core/grid'
+import { getGlobalDefaults, useSortableJs } from '../internal/engines'
 
 const props = withDefaults(defineProps<SortableListProps<T>>(), {
   tag: 'div',
   itemTag: 'div',
   disabled: false,
   reorder: true,
+  columns: 1,
+  gap: 0,
   // Without this, Vue's boolean casting turns an absent `number | false` prop into `false`,
   // which would override the global `animation` default.
   animation: undefined,
@@ -30,6 +33,22 @@ const slots = defineSlots<{
 const model = defineModel<T[]>({ required: true })
 
 const container = useTemplateRef<HTMLElement>('container')
+const defaults = getGlobalDefaults()
+const axis = computed(() => props.axis ?? defaults?.axis ?? 'vertical')
+const columns = computed(() => gridColumns(props.columns))
+const gridStyle = computed(() => {
+  if (columns.value <= 1)
+    return undefined
+  const lanes = `repeat(${columns.value}, minmax(0, 1fr))`
+  const horizontal = axis.value === 'horizontal'
+  return {
+    display: 'grid',
+    gap: `${props.gap}px`,
+    ...(horizontal
+      ? { gridTemplateRows: lanes, gridAutoFlow: 'column', gridAutoColumns: 'max-content', justifyItems: 'start' }
+      : { gridTemplateColumns: lanes, gridAutoRows: 'max-content', alignItems: 'start' }),
+  }
+})
 
 // The `#preview` slot replaces the image that follows the pointer while dragging. It is rendered off screen
 // for the pressed item, so it is ready when the drag starts, and has the item's width.
@@ -58,7 +77,8 @@ const { isDragging, activeIndex, overIndex, move } = useSortableJs(container, mo
   disabled: () => props.disabled,
   reorder: () => props.reorder,
   getKey: props.getKey,
-  axis: props.axis,
+  get axis() { return axis.value },
+  get columns() { return columns.value },
   activation: props.activation,
   animation: props.animation,
   engineOptions: props.engineOptions,
@@ -96,6 +116,7 @@ defineExpose<SortableListExposed>({ isDragging, activeIndex, overIndex, move })
     :is="tag"
     ref="container"
     class="nuxt-sortable-list"
+    :style="gridStyle"
     :data-dragging="isDragging || undefined"
   >
     <component
