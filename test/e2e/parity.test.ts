@@ -62,8 +62,21 @@ describe('drop behavior parity', async () => {
   const cases: Record<string, Case> = {
     'reorder a0 after a2': async page => dragTo(page, item(page, 'a', 'a0'), await point(item(page, 'a', 'a2'), 'bottom')),
     'drop a1 back in place': async (page) => {
+      // Move sideways inside the item far enough to start a drag on every platform, then come back.
       const p = await point(item(page, 'a', 'a1'))
-      await dragTo(page, item(page, 'a', 'a1'), { x: p.x + 2, y: p.y + 2 })
+      await page.mouse.move(p.x, p.y)
+      await page.mouse.down()
+      for (let i = 1; i <= 10; i++) {
+        await page.mouse.move(p.x + 4 * i, p.y)
+        await page.waitForTimeout(25)
+      }
+      for (let i = 1; i <= 10; i++) {
+        await page.mouse.move(p.x + 40 - 4 * i, p.y)
+        await page.waitForTimeout(25)
+      }
+      await page.waitForTimeout(200)
+      await page.mouse.up()
+      await page.waitForTimeout(300)
     },
     'drop a1 outside every list (passing over a3)': async (page) => {
       const waypoint = await point(item(page, 'a', 'a3'))
