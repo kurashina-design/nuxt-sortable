@@ -56,7 +56,8 @@ export interface SortableEndEvent<T> extends SortableReorderEvent<T> {
   /**
    * True when no list accepted the drop: outside every list, Escape, a refused drop,
    * or a drop within a list with `reorder: false`. On cancellation, `newIndex === oldIndex`.
-   * Dropping back at the original position in an accepting list is not a cancellation.
+   * A pointer cancellation leaves the array untouched. A keyboard cancellation restores
+   * the order at pickup. Dropping back at the original position in an accepting list is not a cancellation.
    */
   canceled: boolean
 }
@@ -138,6 +139,7 @@ export interface UseSortableOptions<T> extends SortableDefaults {
   /**
    * Lists with the same `group` exchange items by dragging. Each list keeps its own array: on a drop, the item
    * is removed from one array and inserted into the other. Lists in a group should hold the same item type.
+   * Moving or copying between a regular and a virtual list is unsupported in this version.
    */
   group?: string
   /** Identifies this list in `receive` and `send` events (`from.id`, `to.id`). Default: a generated id. */
@@ -211,7 +213,10 @@ export interface SortableListProps<T> {
   keyboard?: boolean
   /** Screen reader texts for keyboard sorting. Default: English. */
   announcements?: SortableAnnouncements<T>
-  /** Lists with the same `group` exchange items by dragging (see `UseSortableOptions.group`). */
+  /**
+   * Lists with the same `group` exchange items by dragging.
+   * Moving or copying between a regular and a virtual list is unsupported in this version.
+   */
   group?: string
   /** Identifies this list in `receive` and `send` events. Default: a generated id. */
   listId?: string
