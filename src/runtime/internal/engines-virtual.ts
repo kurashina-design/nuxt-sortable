@@ -1,7 +1,7 @@
 import { createUseSortable } from '../core/sortable'
 import type { CreateUseSortableConfig } from '../core/sortable'
 import { pragmaticAdapter } from '../adapters/pragmatic'
-import { getGlobalDefaults } from './engines'
+import { getGlobalDefaults } from './defaults'
 
 /**
  * Sortable bound to the Pragmatic drag and drop engine, for virtual lists.

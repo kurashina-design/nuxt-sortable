@@ -15,7 +15,7 @@ import { gridColumns } from '../core/grid'
 import { defaultAnnouncements } from '../core/keyboard'
 import { isIndex } from '../core/list'
 import { createVirtualSortable } from '../internal/engines-virtual'
-import { getGlobalDefaults } from '../internal/engines'
+import { getGlobalDefaults } from '../internal/defaults'
 
 const props = withDefaults(defineProps<SortableVirtualListProps<T>>(), {
   tag: 'div',

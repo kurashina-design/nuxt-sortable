@@ -9,7 +9,8 @@ import type {
 } from '../core/types'
 import { defaultAnnouncements } from '../core/keyboard'
 import { gridColumns } from '../core/grid'
-import { getGlobalDefaults, useSortableJs } from '../internal/engines'
+import { getGlobalDefaults } from '../internal/defaults'
+import { useSortableJs } from '../internal/engines'
 
 const props = withDefaults(defineProps<SortableListProps<T>>(), {
   tag: 'div',
