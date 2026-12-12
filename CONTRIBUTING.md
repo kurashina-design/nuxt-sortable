@@ -75,10 +75,19 @@ The changelog and the next version number are generated from them.
 
    This runs lint, type check and tests, then [changelogen](https://github.com/unjs/changelogen) bumps the version,
    updates `CHANGELOG.md`, commits, tags `vX.Y.Z`, and pushes.
-2. Pushing the tag triggers `.github/workflows/release.yml`, which tests again, publishes to npm with provenance
-   (npm trusted publishing), and creates the GitHub release.
+2. Pushing the tag triggers `.github/workflows/release.yml`. It checks that the tag matches `package.json`,
+   tests again, and waits for a maintainer to approve the `npm` environment. It then publishes to npm with
+   provenance (npm trusted publishing) and creates the GitHub release.
 
-One-time setup: configure this repository and `release.yml` as a trusted publisher of
-`@kurashina-design/nuxt-sortable` on npmjs.com.
+The first version is published by hand, because npm registers a trusted publisher only for a package that
+exists. Run `yarn release -r 0.1.0`, then `npm publish --access public` from the tagged commit, and approve
+the `npm` environment only after that. The workflow then sees that the version is already on npm, skips
+publishing, and only creates the GitHub release.
+
+One-time setup:
+
+- In the repository settings, create the `npm` environment with a required reviewer and allow only `v*` tags.
+- After the first version, register this repository, `release.yml` and the `npm` environment as a trusted
+  publisher of `@kurashina-design/nuxt-sortable` on npmjs.com.
 
 Replacing the default drag-and-drop engine is always a **major** release with a migration guide.
