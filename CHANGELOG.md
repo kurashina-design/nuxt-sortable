@@ -1,6 +1,22 @@
 # Changelog
 
 
+## v0.2.0
+
+[compare changes](https://github.com/kurashina-design/nuxt-sortable/compare/v0.1.0...v0.2.0)
+
+### 🚀 Enhancements
+
+- Add cancel() and cancel sorts that the list no longer matches ([ee08f8d](https://github.com/kurashina-design/nuxt-sortable/commit/ee08f8d))
+
+### 📖 Documentation
+
+- Add a demo that switches list types and explain cancel() and saving ([f783ecd](https://github.com/kurashina-design/nuxt-sortable/commit/f783ecd))
+
+### ❤️ Contributors
+
+- Tomohiro Kaneda ([@kurashina-design](https://github.com/kurashina-design))
+
 ## v0.1.0
 
 
