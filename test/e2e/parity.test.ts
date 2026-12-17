@@ -133,8 +133,7 @@ describe('drop behavior parity', async () => {
     }
   })
 
-  // The virtual list joins this test once its touch fallback lands.
-  it.each(['list'])('keeps the same event contract for a touch reorder [%s]', async (engine) => {
+  it.each(['list', 'virtual'])('keeps the same event contract for a touch reorder [%s]', async (engine) => {
     const { page, problems } = await open(engine)
     try {
       const session = await page.context().newCDPSession(page)

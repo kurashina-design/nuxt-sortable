@@ -36,6 +36,50 @@ const row = (container: HTMLElement, index: number) => container.querySelector<H
 const flushObserver = () => new Promise(resolve => setTimeout(resolve, 0))
 
 describe('Pragmatic adapter', () => {
+  it('limits touch drags to the handle and cancels on interruption or teardown', () => {
+    const container = createVirtualContainer()
+    const { ctx, emit } = createContext(container, { handle: '.handle', ignore: 'input' })
+    const instance = createPragmaticInstance(createFakePragmatic().api, ctx)
+    const first = row(container, 10)
+    const handle = first.querySelector('.handle')!
+    const point = { identifier: 1, clientX: 100, clientY: 120 }
+    const touch = (target: Element, type: string, y: number) => {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.assign(event, { touches: [{ ...point, clientY: y }], changedTouches: [point] })
+      target.dispatchEvent(event)
+    }
+    const drag = (target: Element) => {
+      touch(target, 'touchstart', 80)
+      touch(target, 'touchmove', 120)
+    }
+    const original = Object.getOwnPropertyDescriptor(document, 'elementFromPoint')
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => null })
+    try {
+      drag(first.querySelector('input')!)
+      drag(first)
+      touch(handle, 'touchstart', 80)
+      touch(handle, 'touchend', 80)
+      expect(emit.start).not.toHaveBeenCalled()
+      drag(handle)
+      touch(handle, 'touchcancel', 120)
+      expect(emit.start).toHaveBeenCalledExactlyOnceWith(10)
+      expect(emit.cancel).toHaveBeenCalledTimes(1)
+      drag(handle)
+      instance.destroy()
+      drag(handle)
+      expect(emit.start).toHaveBeenCalledTimes(2)
+      expect(emit.cancel).toHaveBeenCalledTimes(2)
+      expect(emit.drop).not.toHaveBeenCalled()
+    }
+    finally {
+      if (original)
+        Object.defineProperty(document, 'elementFromPoint', original)
+      else
+        Reflect.deleteProperty(document, 'elementFromPoint')
+      container.remove()
+    }
+  })
+
   it('registers every rendered item as a draggable and a drop target, plus the list itself', () => {
     const fake = createFakePragmatic()
     const container = createVirtualContainer()

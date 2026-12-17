@@ -13,4 +13,4 @@ uses: ["activation"]
 - `activation.tolerance` lets the finger move a few pixels during the delay without cancelling.
 - `activation.touchOnly` applies the delay only to touch input, so a mouse drags at once.
 
-This regular-list demo requests a touch-only delay using `activation`. Support varies by option and input. The virtual list uses the browser’s native gesture. See the [support table](/docs/engines).
+Virtual lists do not use the `activation` delay. If native dragging does not start, they use the touch position to locate the drop. Compare handles in [Switch between regular and virtual lists](/examples/shared-api) or see the [support table](/docs/engines).
