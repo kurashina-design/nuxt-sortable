@@ -19,8 +19,10 @@ function remember() {
 
 // Stand-in for your API, e.g. $fetch('/api/chapters/order', { method: 'PUT', body: { ids } }).
 async function saveOrder(ids: number[]) {
+  const shouldFail = failNext.value
+  failNext.value = false
   await new Promise(resolve => setTimeout(resolve, 600))
-  if (failNext.value)
+  if (shouldFail)
     throw new Error(`Could not save ${ids.join(', ')}`)
 }
 
@@ -44,6 +46,7 @@ useDemoState({ status, failNext, chapters })
   <div class="mb-4 flex flex-wrap items-center gap-4">
     <USwitch
       v-model="failNext"
+      :disabled="status === 'saving'"
       label="Make the next save fail"
     />
     <UBadge
@@ -59,6 +62,7 @@ useDemoState({ status, failNext, chapters })
     :get-key="chapter => chapter.id"
     :disabled="status === 'saving'"
     class="space-y-2"
+    keyboard
     @start="remember"
     @reorder="onReorder"
   >
