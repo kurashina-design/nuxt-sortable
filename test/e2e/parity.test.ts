@@ -9,6 +9,7 @@ describe('drop behavior parity', async () => {
   await setup({
     rootDir: fileURLToPath(new URL('../fixtures/basic', import.meta.url)),
     browser: true,
+    browserOptions: { type: 'chromium', launch: process.env.TEST_CHROME ? { channel: 'chrome' } : {} },
   })
 
   async function open(engine: string) {
@@ -115,6 +116,55 @@ describe('drop behavior parity', async () => {
     `${list}.start(item=${id} index=${index})`,
     `${list}.end(item=${id} oldIndex=${index} newIndex=${index} canceled=true)`,
   ]
+  it.each(['list', 'virtual', 'fallback'])('preserves an external replacement during drag [%s]', async (engine) => {
+    const { page, problems } = await open(engine)
+    try {
+      await dragTo(page, item(page, 'a', 'a0'), await point(item(page, 'a', 'a2'), 'bottom'), async () => {
+        await page.getByTestId('refresh').evaluate(el => (el as HTMLElement).click())
+        await page.waitForTimeout(100)
+      })
+      expect.soft(await page.getByTestId('state').textContent()).toBe('a3,a2,a1,a0|b0,b1|p0,p1')
+      expect.soft(await page.getByTestId('log').textContent()).toBe(canceled('a', 'a0', 0).join('\n'))
+      expect.soft((await page.getByTestId('a').locator('.nuxt-sortable-item').allTextContents()).map(t => t.trim())).toEqual(['a3', 'a2', 'a1', 'a0'])
+      expect(problems).toEqual([])
+    }
+    finally {
+      await page.close()
+    }
+  })
+
+  // The virtual list joins this test once its touch fallback lands.
+  it.each(['list'])('keeps the same event contract for a touch reorder [%s]', async (engine) => {
+    const { page, problems } = await open(engine)
+    try {
+      const session = await page.context().newCDPSession(page)
+      await session.send('Emulation.setTouchEmulationEnabled', { enabled: true })
+      const from = await point(item(page, 'a', 'a0'))
+      const to = await point(item(page, 'a', 'a2'), 'bottom')
+      await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] })
+      await page.waitForTimeout(400)
+      for (let i = 1; i <= 16; i++) {
+        const y = from.y + (to.y - from.y) * i / 16
+        await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x, y }] })
+        await page.waitForTimeout(30)
+      }
+      await page.waitForTimeout(200)
+      await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await page.waitForTimeout(250)
+      expect(await page.getByTestId('state').textContent()).toBe('a1,a2,a0,a3|b0,b1|p0,p1')
+      expect(await page.getByTestId('log').textContent()).toBe([
+        'a.start(item=a0 index=0)',
+        'a.reorder(item=a0 oldIndex=0 newIndex=2)',
+        'a.end(item=a0 oldIndex=0 newIndex=2 canceled=false)',
+      ].join('\n'))
+      await expectNoTarget(page)
+      expect(problems).toEqual([])
+    }
+    finally {
+      await page.close()
+    }
+  })
+
   const expected: [string, string[]][] = [
     ['a1,a2,a0,a3|b0,b1|p0,p1', ['a.start(item=a0 index=0)', 'a.reorder(item=a0 oldIndex=0 newIndex=2)', 'a.end(item=a0 oldIndex=0 newIndex=2 canceled=false)']],
     [initial, ['a.start(item=a1 index=1)', 'a.end(item=a1 oldIndex=1 newIndex=1 canceled=false)']],

@@ -11,6 +11,7 @@ describe('browser', async () => {
   await setup({
     rootDir: fileURLToPath(new URL('../fixtures/basic', import.meta.url)),
     browser: true,
+    browserOptions: { type: 'chromium', launch: process.env.TEST_CHROME ? { channel: 'chrome' } : {} },
   })
 
   async function open(path = '/') {

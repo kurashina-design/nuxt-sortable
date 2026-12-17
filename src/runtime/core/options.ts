@@ -26,7 +26,7 @@ export function resolveOptions(
 }
 
 /** Lists the options set by the user that the engine cannot honour. */
-export function unsupportedOptions(options: ResolvedEngineOptions, caps: EngineCapabilities): string[] {
+export function unsupportedOptions(options: ResolvedEngineOptions, caps: EngineCapabilities, engineOptions?: Record<string, unknown>): string[] {
   const a = options.activation
   const result: string[] = []
   if (a.delay !== undefined && !caps.activationDelay)
@@ -37,6 +37,8 @@ export function unsupportedOptions(options: ResolvedEngineOptions, caps: EngineC
     result.push('activation.touchOnly')
   if (options.animation !== undefined && !caps.animation)
     result.push('animation')
+  if (engineOptions && Object.keys(engineOptions).length && !caps.engineOptions)
+    result.push('engineOptions')
   return result
 }
 

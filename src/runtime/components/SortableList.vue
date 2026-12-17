@@ -71,7 +71,7 @@ const previewStyle = computed(() => ({
   zIndex: 2147483647,
 }))
 
-const { isDragging, activeIndex, overIndex, move } = useSortableJs(container, model, {
+const { isDragging, activeIndex, overIndex, move, cancel } = useSortableJs(container, model, {
   handle: props.handle,
   ignore: props.ignore,
   canDrag: props.canDrag,
@@ -109,7 +109,7 @@ const itemA11y = computed(() => (props.keyboard && !props.handle
   ? { 'tabindex': 0, 'aria-description': props.announcements?.instructions ?? defaultAnnouncements.instructions }
   : {}))
 
-defineExpose<SortableListExposed>({ isDragging, activeIndex, overIndex, move })
+defineExpose<SortableListExposed>({ isDragging, activeIndex, overIndex, move, cancel })
 </script>
 
 <template>

@@ -15,3 +15,5 @@ uses: ["@reorder", "@start", "disabled"]
 - `disabled` is on while saving, so a second drag cannot overlap the first request.
 
 Turn on "Make the next save fail" to try the rollback.
+
+Keyboard moves update the array before the user commits. Save on `@reorder`. The failure switch resets after one save attempt.

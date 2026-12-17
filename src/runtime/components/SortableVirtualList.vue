@@ -77,7 +77,7 @@ const useVirtualSortable = createVirtualSortable({
   getScrollElement: () => (windowScroll ? null : scrollEl.value),
 })
 
-const { isDragging, activeIndex, overIndex, indicator, move: moveItem } = useVirtualSortable(listEl, model, {
+const { isDragging, activeIndex, overIndex, indicator, cancel, move: moveItem } = useVirtualSortable(listEl, model, {
   handle: props.handle,
   ignore: props.ignore,
   canDrag: props.canDrag,
@@ -88,6 +88,7 @@ const { isDragging, activeIndex, overIndex, indicator, move: moveItem } = useVir
   get columns() { return columns.value },
   activation: props.activation,
   animation: props.animation,
+  engineOptions: props.engineOptions,
   keyboard: props.keyboard,
   announcements: props.announcements,
   group: props.group,
@@ -342,6 +343,7 @@ defineExpose<SortableListExposed & { scrollToIndex: (index: number) => void }>({
   activeIndex,
   overIndex,
   move,
+  cancel,
   scrollToIndex: index => virtualizer.value.scrollToIndex(rowOf(index)),
 })
 </script>

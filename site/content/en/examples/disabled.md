@@ -9,6 +9,6 @@ uses: ["disabled"]
 
 ## How it works
 
-- `disabled` is reactive. The engine stays mounted and only stops accepting drags.
+- `disabled` is reactive. Disabling sorting blocks new drags and cancels any keyboard move in progress.
 - The order is kept while sorting is disabled.
 - Also useful while saving: see [Save to a server](/examples/save).

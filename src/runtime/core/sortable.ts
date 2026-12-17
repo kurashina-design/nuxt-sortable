@@ -6,6 +6,7 @@ import {
   onScopeDispose,
   readonly,
   ref,
+  toRaw,
   toValue,
   watch,
 } from 'vue'
@@ -77,6 +78,8 @@ export function createUseSortable(config: CreateUseSortableConfig) {
     const indicator = ref<DropIndicatorHint | null>(null)
 
     let instance: EngineInstance | undefined
+    let pointerList: T[] | undefined
+    let pointerInvalidated = false
     // The element the engine is mounted (or being mounted) on.
     let container: HTMLElement | undefined
     // Incremented on every mount/teardown so a pending async mount can detect it is stale.
@@ -118,12 +121,14 @@ export function createUseSortable(config: CreateUseSortableConfig) {
     }
 
     // Keyboard sorting state: the picked-up item, where it started, and the order to restore on cancel.
-    let held: { item: T, from: number, index: number, original: T[] } | null = null
+    let held: { item: T, from: number, index: number, original: T[], expected: T[] } | null = null
     let removeKeyboard: (() => void) | undefined
     let removePress: (() => void) | undefined
 
     function itemAt(el: HTMLElement, index: number): HTMLElement | undefined {
-      return getItems(el).find(item => getIndex(el, item) === index)
+      const items = getItems(el)
+      // Only virtual rows carry data indices. Regular rows are already in order.
+      return config.indexAttribute ? items.find(item => getIndex(el, item) === index) : items[index]
     }
 
     /** The item whose element (or handle) is the event target, or `null`. */
@@ -160,11 +165,15 @@ export function createUseSortable(config: CreateUseSortableConfig) {
         return
       const from = held.index
       const restoreFocus = captureFocus(itemAt(el, from))
-      list.value = kind === 'cancel' ? held.original : moveItem(list.value, from, to)
+      const next = kind === 'cancel' ? held.original : moveItem(list.value, from, to)
+      held.expected = next
       held.index = to
       activeIndex.value = to
       overIndex.value = to
+      list.value = next
       nextTick(() => {
+        if (container !== el)
+          return
         internal.reveal?.(to)
         restoreFocus?.(itemAt(el, to))
       })
@@ -185,7 +194,7 @@ export function createUseSortable(config: CreateUseSortableConfig) {
         if (item === undefined || (options.canDrag && !options.canDrag({ item, index: found.index })))
           return
         event.preventDefault()
-        held = { item, from: found.index, index: found.index, original: list.value }
+        held = { item, from: found.index, index: found.index, original: list.value, expected: list.value }
         isDragging.value = true
         activeIndex.value = found.index
         overIndex.value = found.index
@@ -203,10 +212,7 @@ export function createUseSortable(config: CreateUseSortableConfig) {
       }
       if (action.type === 'cancel') {
         event.preventDefault()
-        if (held.index !== held.from)
-          keyboardMove(el, held.from, 'cancel')
-        speak('cancel', held.from)
-        finishKeyboard(true)
+        cancelKeyboard()
         return
       }
       if (action.type === 'pickUp')
@@ -215,6 +221,40 @@ export function createUseSortable(config: CreateUseSortableConfig) {
         event.preventDefault()
       speak('drop', held.index)
       finishKeyboard(false)
+    }
+
+    // Ref assignments can wrap an array in a proxy. Only roll back our own preview.
+    function hasExternalOrder() {
+      return held && toRaw(list.value) !== toRaw(held.expected)
+    }
+
+    function cancelKeyboard() {
+      if (!held)
+        return
+      if (!hasExternalOrder()) {
+        const from = held.from
+        if (container && held.index !== from)
+          keyboardMove(container, from, 'cancel')
+        speak('cancel', from)
+      }
+      finishKeyboard(true)
+    }
+
+    // Engines cannot abort a pointer drag in progress, so it continues until release and then ends as canceled.
+    function invalidatePointer() {
+      if (!pointerList || pointerInvalidated)
+        return
+      pointerInvalidated = true
+      // Restore any temporary DOM moves before Vue reconciles a replacement.
+      instance?.invalidateDrag?.()
+      overIndex.value = null
+      indicator.value = null
+    }
+
+    /** Cancel the sort in progress, whatever the input. */
+    function cancel() {
+      cancelKeyboard()
+      invalidatePointer()
     }
 
     function finishKeyboard(canceled: boolean) {
@@ -334,6 +374,8 @@ export function createUseSortable(config: CreateUseSortableConfig) {
     }
 
     function reset() {
+      pointerList = undefined
+      pointerInvalidated = false
       isDragging.value = false
       activeIndex.value = null
       overIndex.value = null
@@ -380,7 +422,7 @@ export function createUseSortable(config: CreateUseSortableConfig) {
       if (config.dev) {
         // Only warn about options passed to this call: global defaults are meant to apply where supported.
         const own = resolveOptions(undefined, options, false)
-        for (const name of unsupportedOptions(own, config.adapter.capabilities)) {
+        for (const name of unsupportedOptions(own, config.adapter.capabilities, options.engineOptions)) {
           const key = `${config.adapter.name}:${name}`
           if (warned.has(key))
             continue
@@ -395,6 +437,15 @@ export function createUseSortable(config: CreateUseSortableConfig) {
       }
 
       let dragItem: T | undefined
+      function cancelPointer() {
+        const item = dragItem
+        const index = activeIndex.value
+        reset()
+        dragItem = undefined
+        clearActiveDrag()
+        if (item !== undefined && index !== null)
+          options.onEnd?.({ item, oldIndex: index, newIndex: index, canceled: true })
+      }
       config.adapter.mount({
         container: el,
         getItems: () => getItems(el),
@@ -413,6 +464,7 @@ export function createUseSortable(config: CreateUseSortableConfig) {
         engineOptions: options.engineOptions,
         emit: {
           start(index) {
+            pointerList = list.value
             dragItem = list.value[index]
             isDragging.value = true
             activeIndex.value = index
@@ -423,10 +475,18 @@ export function createUseSortable(config: CreateUseSortableConfig) {
               options.onStart?.({ item: dragItem, index })
           },
           over(index, hint) {
+            if (pointerInvalidated)
+              return
             overIndex.value = index
             indicator.value = hint ?? null
           },
           drop(from, to, target) {
+            const stale = pointerList && (pointerInvalidated || pointerList !== list.value
+              || from !== activeIndex.value || !Object.is(dragItem, list.value[from]))
+            if (stale || resolve().disabled) {
+              cancelPointer()
+              return
+            }
             const item = dragItem ?? list.value[from]
             reset()
             dragItem = undefined
@@ -444,15 +504,7 @@ export function createUseSortable(config: CreateUseSortableConfig) {
               move(from, to)
             options.onEnd?.({ item, oldIndex: from, newIndex: canceled ? from : to, canceled })
           },
-          cancel() {
-            const item = dragItem
-            const index = activeIndex.value
-            reset()
-            dragItem = undefined
-            clearActiveDrag()
-            if (item !== undefined && index !== null)
-              options.onEnd?.({ item, oldIndex: index, newIndex: index, canceled: true })
-          },
+          cancel: cancelPointer,
         },
       }).then((created) => {
         if (id !== generation) {
@@ -473,8 +525,7 @@ export function createUseSortable(config: CreateUseSortableConfig) {
     }
 
     function teardown() {
-      // A held item is dropped where it is (the array already has that order).
-      finishKeyboard(false)
+      cancelKeyboard()
       removeKeyboard?.()
       removeKeyboard = undefined
       removePress?.()
@@ -516,8 +567,19 @@ export function createUseSortable(config: CreateUseSortableConfig) {
 
       watch(
         () => [toValue(options.disabled), toValue(options.reorder), options.axis, options.columns],
-        () => instance?.update(resolve()),
+        () => {
+          const current = resolve()
+          if (current.disabled || !current.reorder)
+            cancelKeyboard()
+          instance?.update(current)
+        },
       )
+      // An external replacement (e.g. Undo) wins over a keyboard preview.
+      watch(list, () => {
+        invalidatePointer()
+        if (hasExternalOrder())
+          finishKeyboard(true)
+      })
       // Let item-based engines re-register items after Vue re-renders.
       watch(() => list.value.length, () => nextTick(() => instance?.refresh()), { flush: 'post' })
     }
@@ -528,6 +590,7 @@ export function createUseSortable(config: CreateUseSortableConfig) {
       overIndex: readonly(overIndex),
       indicator: readonly(indicator),
       move,
+      cancel,
       start,
       stop,
     }
