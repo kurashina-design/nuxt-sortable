@@ -16,6 +16,7 @@ function createFakeAdapter() {
     name: 'fake',
     capabilities: {
       activationDelay: true,
+      engineOptions: true,
       activationTolerance: true,
       activationTouchOnly: true,
       animation: true,
@@ -87,6 +88,43 @@ describe('useSortable (engine-agnostic core)', () => {
     expect(onStart).toHaveBeenCalledWith({ item: { id: 1 }, index: 0 })
     expect(onReorder).toHaveBeenCalledWith({ item: { id: 1 }, oldIndex: 0, newIndex: 2 })
     expect(onEnd).toHaveBeenCalledWith({ item: { id: 1 }, oldIndex: 0, newIndex: 2, canceled: false })
+  })
+
+  it('cancel() during a pointer drag keeps the array and ends the drag as canceled on release', async () => {
+    const { adapter, contexts } = createFakeAdapter()
+    const onReorder = vi.fn()
+    const onEnd = vi.fn()
+    const { list, api } = mountList(adapter, { onReorder, onEnd })
+    await flush()
+    const { start, over, drop } = contexts[0]!.emit
+    start(0)
+    over(1)
+    api().cancel()
+    expect(api().overIndex.value).toBeNull()
+    over(2)
+    expect(api().overIndex.value).toBeNull()
+    expect(onEnd).not.toHaveBeenCalled()
+    drop(0, 2)
+    expect(ids(list)).toEqual([1, 2, 3])
+    expect(api().isDragging.value).toBe(false)
+    expect(onReorder).not.toHaveBeenCalled()
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ item: { id: 1 }, oldIndex: 0, newIndex: 0, canceled: true })
+  })
+
+  it('rejects stale drops before the Vue watcher runs even if the source item stayed put', async () => {
+    const { adapter, contexts } = createFakeAdapter()
+    const onReorder = vi.fn()
+    const onEnd = vi.fn()
+    const { list, api } = mountList(adapter, { onReorder, onEnd })
+    await flush()
+    const { start, drop } = contexts[0]!.emit
+    start(0)
+    list.value = [list.value[0]!, { id: 4 }, { id: 5 }]
+    drop(0, 2)
+    expect(ids(list)).toEqual([1, 4, 5])
+    expect(api().isDragging.value).toBe(false)
+    expect(onReorder).not.toHaveBeenCalled()
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ item: { id: 1 }, oldIndex: 0, newIndex: 0, canceled: true })
   })
 
   it('does not change the array when dropped at the same index', async () => {
@@ -250,6 +288,61 @@ describe('keyboard sorting', () => {
     expect(onReorder).not.toHaveBeenCalled()
     expect(onEnd).toHaveBeenCalledWith({ item: { id: 3 }, oldIndex: 2, newIndex: 2, canceled: true })
     expect(spoken()).toBe('Cancelled. The item returned to position 3 of 3.')
+  })
+
+  it.each(['api', 'disabled', 'reorder', 'unmount', 'replace'] as const)(
+    'cancels a keyboard preview once on %s without committing',
+    async (reason) => {
+      const disabled = ref(false)
+      const reorder = ref(true)
+      const onEnd = vi.fn()
+      const onReorder = vi.fn()
+      const { list, item, press, api, app } = setup({ disabled, reorder, onEnd, onReorder })
+      await flush()
+      await press(item(0), ' ')
+      await press(item(0), 'ArrowDown')
+      expect(ids(list)).toEqual([2, 1, 3])
+      if (reason === 'api')
+        api().cancel()
+      if (reason === 'disabled')
+        disabled.value = true
+      if (reason === 'reorder')
+        reorder.value = false
+      if (reason === 'unmount')
+        app.unmount()
+      if (reason === 'replace')
+        list.value = [{ id: 9 }, { id: 8 }, { id: 7 }]
+      await nextTick()
+      expect(api().isDragging.value).toBe(false)
+      expect(api().activeIndex.value).toBeNull()
+      expect(api().overIndex.value).toBeNull()
+      api().cancel()
+      if (reason !== 'unmount')
+        await press(item(0), 'Escape')
+      expect(ids(list)).toEqual(reason === 'replace' ? [9, 8, 7] : [1, 2, 3])
+      expect(onEnd).toHaveBeenCalledTimes(1)
+      expect(onEnd).toHaveBeenCalledWith({ item: { id: 1 }, oldIndex: 0, newIndex: 0, canceled: true })
+      expect(onReorder).not.toHaveBeenCalled()
+    },
+  )
+
+  it('scans regular rows a bounded number of times when restoring focus at the end', async () => {
+    const { root, item, list, press } = setup({ itemSelector: 'li' })
+    list.value = Array.from({ length: 100 }, (_, id) => ({ id }))
+    await flush()
+    item(0).tabIndex = 0
+    item(0).focus()
+    await press(item(0), ' ')
+    const reads = vi.spyOn(root.querySelector('ul')!, 'children', 'get')
+    try {
+      await press(item(0), 'End')
+      expect(reads.mock.calls.length).toBeLessThan(6)
+      expect(document.activeElement).toBe(item(99))
+      expect(list.value[99]?.id).toBe(0)
+    }
+    finally {
+      reads.mockRestore()
+    }
   })
 
   it('keeps the focus on the moved item', async () => {

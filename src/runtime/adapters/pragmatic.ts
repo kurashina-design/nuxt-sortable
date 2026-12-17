@@ -91,7 +91,7 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
   container.addEventListener('pointerdown', onPointerDown, true)
 
   function canDragItem(el: HTMLElement, handle: Element | null): boolean {
-    if (ctx.options.disabled)
+    if (dragging || ctx.options.disabled)
       return false
     if (ctx.options.handle && !handle)
       return false
@@ -341,6 +341,7 @@ export const pragmaticAdapter: EngineAdapter = {
   capabilities: {
     // Native HTML5 drag and drop: activation is controlled by the browser.
     activationDelay: false,
+    engineOptions: false,
     activationTolerance: false,
     activationTouchOnly: false,
     animation: false,

@@ -33,7 +33,7 @@ function hitTest(document: Document, event: Event): EventTarget | null {
 }
 
 /** Callbacks the adapter relies on. User `engineOptions` with these names are chained, never replace them. */
-const RESERVED_CALLBACKS = ['onStart', 'onEnd', 'onChange', 'onClone', 'setData'] as const
+const RESERVED_CALLBACKS = ['onStart', 'onEnd', 'onChange', 'onClone', 'setData', 'onMove'] as const
 
 /**
  * Options the module owns. User `engineOptions` with these names are ignored: SortableJS would move
@@ -75,6 +75,7 @@ export function createSortableJsInstance(SortableCtor: typeof Sortable, ctx: Eng
   let hovered: EngineContext | undefined
   let shown: EngineContext | undefined
   let escaped = false
+  let invalidated = false
   let tracking: AbortController | undefined
   // In clone mode, SortableJS leaves a copy of the dragged element in this list when it moves to another.
   let cloned: HTMLElement | null = null
@@ -147,7 +148,7 @@ export function createSortableJsInstance(SortableCtor: typeof Sortable, ctx: Eng
 
   /** Put the dragged element back to its pre-drag position. */
   function restoreDom() {
-    if (!dragged)
+    if (!dragged || invalidated)
       return
     if (dragged.parentNode !== container || dragged.nextSibling !== originalNext)
       container.insertBefore(dragged, originalNext)
@@ -190,11 +191,17 @@ export function createSortableJsInstance(SortableCtor: typeof Sortable, ctx: Eng
       // SortableJS only runs on fully rendered lists, so DOM order equals data order.
       startIndex = ctx.getIndex(evt.item)
       escaped = false
+      invalidated = false
       hovered = shown = ctx
       updateDrag.set(evt.item, refreshOver)
       trackDrag()
       emit.start(startIndex)
       ;(user.onStart as SortableOptions['onStart'])?.(evt)
+    },
+    onMove(evt, originalEvent) {
+      if (invalidated)
+        return false
+      return user.onMove?.call(this, evt, originalEvent)
     },
     onChange(evt) {
       // This callback belongs to the list that received the DOM node, which may not be its source.
@@ -238,6 +245,14 @@ export function createSortableJsInstance(SortableCtor: typeof Sortable, ctx: Eng
       for (const [key, value] of Object.entries(toSortableOptions(options)))
         sortable.option(key as keyof SortableOptions, value as never)
     },
+    invalidateDrag() {
+      if (!dragged || invalidated)
+        return
+      restoreDom()
+      invalidated = true
+      escaped = true
+      showOver()
+    },
     refresh() {
       // SortableJS discovers items from the container on each drag; nothing to do.
     },
@@ -259,6 +274,7 @@ export const sortableJsAdapter: EngineAdapter = {
   name: 'sortablejs',
   capabilities: {
     activationDelay: true,
+    engineOptions: true,
     activationTolerance: true,
     activationTouchOnly: true,
     animation: true,

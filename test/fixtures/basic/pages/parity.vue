@@ -154,4 +154,10 @@ const shared = { getKey: (item: Item) => item.id, group: 'g' }
   <pre data-testid="state">{{ ids(a) }}|{{ ids(b) }}|{{ ids(p) }}</pre>
   <pre data-testid="log">{{ log.join('\n') }}</pre>
   <pre data-testid="over">{{ JSON.stringify(over) }}</pre>
+  <button
+    data-testid="refresh"
+    @click="a = [...a].reverse()"
+  >
+    Simulate a server update
+  </button>
 </template>

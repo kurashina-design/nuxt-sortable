@@ -181,6 +181,12 @@ export interface UseSortableReturn {
   activeIndex: Readonly<Ref<number | null>>
   /** Where the dragged item would land in this list. Resets to null when it cannot land here or the drag ends. */
   overIndex: Readonly<Ref<number | null>>
+  /**
+   * Cancel the sort in progress. A keyboard sort ends at once and restores the order from pickup.
+   * A pointer drag cannot be stopped mid-gesture: it continues until release and then ends as canceled.
+   * Either way `reorder`, `send` and `receive` do not fire and `end` reports `canceled: true`.
+   */
+  cancel: () => void
   /** Move an item programmatically (e.g. from an accessible "move up" button). */
   move: (from: number, to: number) => void
   /** Create the engine instance (called automatically unless `immediate: false`). */
@@ -252,6 +258,7 @@ export interface SortableVirtualListProps<T> extends SortableListProps<T> {
 /** Events shared by both components. */
 export interface SortableListEmits<T> {
   start: [event: SortableStartEvent<T>]
+  /** Persist same-list changes here. Keyboard moves update v-model before commit and Escape restores it. */
   reorder: [event: SortableReorderEvent<T>]
   end: [event: SortableEndEvent<T>]
   receive: [event: SortableTransferEvent<T>]
@@ -274,4 +281,4 @@ export interface SortableListPreviewSlotProps<T> {
 }
 
 /** Instance API exposed by both components (via template ref). */
-export type SortableListExposed = Pick<UseSortableReturn, 'isDragging' | 'activeIndex' | 'overIndex' | 'move'>
+export type SortableListExposed = Pick<UseSortableReturn, 'isDragging' | 'activeIndex' | 'overIndex' | 'move' | 'cancel'>

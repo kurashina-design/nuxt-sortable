@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { resolveOptions, unsupportedOptions } from '../../src/runtime/core/options'
-import { toSortableOptions } from '../../src/runtime/adapters/sortablejs'
+import { sortableJsAdapter, toSortableOptions } from '../../src/runtime/adapters/sortablejs'
 import { pragmaticAdapter } from '../../src/runtime/adapters/pragmatic'
 
 describe('resolveOptions', () => {
@@ -20,6 +20,14 @@ describe('resolveOptions', () => {
 })
 
 describe('unsupportedOptions', () => {
+  it('reports non-empty engineOptions only for engines that ignore them', () => {
+    const own = resolveOptions(undefined, {}, false)
+    const options = { forceFallback: true }
+    expect(unsupportedOptions(own, pragmaticAdapter.capabilities, options)).toEqual(['engineOptions'])
+    expect(unsupportedOptions(own, pragmaticAdapter.capabilities, {})).toEqual([])
+    expect(unsupportedOptions(own, sortableJsAdapter.capabilities, options)).toEqual([])
+  })
+
   it('reports unsupported activation fields and animation', () => {
     const resolved = resolveOptions(undefined, { activation: { delay: 100, tolerance: 5, touchOnly: true }, animation: 100 }, false)
     expect(unsupportedOptions(resolved, pragmaticAdapter.capabilities)).toEqual([

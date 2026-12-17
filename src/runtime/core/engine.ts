@@ -26,6 +26,7 @@ export interface ResolvedEngineOptions {
 
 export interface EngineCapabilities {
   activationDelay: boolean
+  engineOptions: boolean
   activationTolerance: boolean
   activationTouchOnly: boolean
   animation: boolean
@@ -107,6 +108,8 @@ export interface EngineInstance {
   update: (options: ResolvedEngineOptions) => void
   /** The set of items changed (re-register items for item-based engines). */
   refresh: () => void
+  /** Undo engine-owned DOM changes before Vue renders an external list update. */
+  invalidateDrag?: () => void
   destroy: () => void
 }
 
