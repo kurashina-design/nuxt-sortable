@@ -249,4 +249,30 @@ describe('SortableJS adapter', () => {
     expect(target.children).toHaveLength(0)
     expect(emit.drop).toHaveBeenCalledWith(0, 0, target)
   })
+
+  it.each(['pointerup', 'mouseup', 'touchend', 'dragend', 'drop'])('stops edge scrolling on %s before SortableJS ends the drag', (type) => {
+    let scheduled: FrameRequestCallback | undefined
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      scheduled = callback
+      return 1
+    })
+    const cancel = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {
+      scheduled = undefined
+    })
+    const container = createContainer()
+    document.body.append(container)
+    const { Ctor, options } = createFakeSortable()
+    const { ctx } = createContext(container)
+    createSortableJsInstance(Ctor, ctx)
+    const item = container.children[0] as HTMLElement
+    options().onStart!(sortableEvent({ item, oldDraggableIndex: 0 }))
+    document.dispatchEvent(new MouseEvent('mousemove', { clientX: 10, clientY: 10 }))
+    expect(scheduled).toBeDefined()
+
+    document.dispatchEvent(new Event(type))
+    expect(cancel).toHaveBeenCalledWith(1)
+    expect(scheduled).toBeUndefined()
+    container.remove()
+    vi.restoreAllMocks()
+  })
 })

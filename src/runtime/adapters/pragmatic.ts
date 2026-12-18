@@ -310,6 +310,9 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
           if (event.isTrusted)
             nativeOver = event
         }, { capture: true, signal: nativeTracking.signal })
+        // Stop scrolling on release even if the drop is never reported.
+        for (const type of ['dragend', 'drop'])
+          document.addEventListener(type, () => autoScroll.stop(), { capture: true, signal: nativeTracking.signal })
         if (location.current.input)
           autoScroll.move(location.current.input)
         begin(typeof source.data[INDEX] === 'number' ? source.data[INDEX] : -1)

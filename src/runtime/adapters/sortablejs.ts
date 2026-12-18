@@ -133,6 +133,9 @@ export function createSortableJsInstance(SortableCtor: typeof Sortable, ctx: Eng
     }
     for (const type of ['dragover', 'pointermove', 'mousemove', 'touchmove'])
       document.addEventListener(type, track, listener)
+    // Stop scrolling on release even if SortableJS never reports the end of the drag.
+    for (const type of ['pointerup', 'mouseup', 'touchend', 'touchcancel', 'dragend', 'drop'])
+      document.addEventListener(type, () => autoScroll.stop(), listener)
     document.addEventListener('dragleave', (event) => {
       if (!event.relatedTarget && (event.target === document.documentElement || event.target === document.body)) {
         hovered = undefined
