@@ -1,6 +1,7 @@
 import type { CleanupFn } from '@atlaskit/pragmatic-drag-and-drop/types'
 import type { Edge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/types'
 import type { DropIndicatorHint, EngineAdapter, EngineContext, EngineInstance } from '../core/engine'
+import { registerTouch } from './touch'
 import { reorderAxis } from '../core/grid'
 
 /**
@@ -238,14 +239,59 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
   // Whether this list shows an indicator for a drag from another list.
   let showingForeign = false
 
+  function begin(index: number) {
+    dragging = true
+    startIndex = index
+    lastDestination = null
+    emit.start(index)
+  }
+
+  const removeTouch = registerTouch({
+    ctx,
+    pick(target) {
+      pointerTarget = target
+      const row = ctx.getItems().find(el => el.contains(target))
+      if (!row)
+        return
+      const handle = findHandle(row)
+      if ((!handle || handle.contains(target)) && canDragItem(row, handle))
+        return row
+    },
+    begin,
+    finish() {
+      dragging = false
+      lastDestination = null
+    },
+    clear() {
+      lastInsertion = null
+      emit.over(null, null)
+    },
+    hover(target, point, source) {
+      const own = source.ctx === ctx
+      if (ctx.options.disabled || (own
+        ? !ctx.options.reorder
+        : !group || group !== source.ctx.transfer?.group || !ctx.transfer?.canAccept()))
+        return
+      const row = ctx.getItems().find(el => el.contains(target))
+      const { clientX, clientY, pageX, pageY } = point
+      const data = row
+        ? api.attachClosestEdge({ [INSTANCE]: instanceId, [INDEX]: ctx.getIndex(row) }, {
+            element: row,
+            input: { clientX, clientY, pageX, pageY, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, button: 0, buttons: 1 },
+            allowedEdges: axis() === 'horizontal' ? ['left', 'right'] : ['top', 'bottom'],
+          })
+        : { [INSTANCE]: instanceId, [LIST]: true }
+      const dest = own ? destination({ data }, point) : insertion({ data }, point)
+      emit.over(dest?.to ?? null, dest && (!own || dest.to !== startIndex) ? dest.hint : null)
+      return dest?.to
+    },
+  })
+
   const cleanups: CleanupFn[] = [
     api.monitorForElements({
       canMonitor: ({ source }) => isOwn(source.data),
       onDragStart: ({ source }) => {
-        dragging = true
-        startIndex = typeof source.data[INDEX] === 'number' ? source.data[INDEX] : -1
-        lastDestination = null
-        emit.start(startIndex)
+        begin(typeof source.data[INDEX] === 'number' ? source.data[INDEX] : -1)
       },
       onDrag: ({ location }) => {
         const dest = destination(location.current.dropTargets[0], location.current.input)
@@ -320,6 +366,7 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
     },
     refresh: sync,
     destroy() {
+      removeTouch()
       observer.disconnect()
       container.removeEventListener('pointerdown', onPointerDown, true)
       for (const reg of registrations.values())

@@ -53,7 +53,7 @@ useDemoState({ tracks, committed })
     <template #default="{ item, index, isActive }">
       <div
         class="flex h-12 items-center gap-2 border-b border-default px-2 text-sm"
-        :class="isActive && 'bg-primary/10'"
+        :class="isActive && 'opacity-40'"
       >
         <button
           type="button"
