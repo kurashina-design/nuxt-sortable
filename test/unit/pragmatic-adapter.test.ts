@@ -36,6 +36,58 @@ const row = (container: HTMLElement, index: number) => container.querySelector<H
 const flushObserver = () => new Promise(resolve => setTimeout(resolve, 0))
 
 describe('Pragmatic adapter', () => {
+  it('shows a copy under the finger during a touch drag and removes it on release', () => {
+    const container = createVirtualContainer()
+    const custom = document.createElement('div')
+    custom.innerHTML = '<b id="title">custom preview</b>'
+    document.body.appendChild(custom)
+    const cases: Array<[string, Partial<EngineContext>]> = [
+      ['row', {}],
+      ['custom', { applyDragPreview: setDragImage => setDragImage(custom, 4, 6) }],
+    ]
+    const original = Object.getOwnPropertyDescriptor(document, 'elementFromPoint')
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => null })
+    try {
+      for (const [name, overrides] of cases) {
+        const { ctx, emit } = createContext(container, { handle: '.handle' }, overrides)
+        const instance = createPragmaticInstance(createFakePragmatic().api, ctx)
+        const handle = row(container, 11).querySelector('.handle')!
+        const touch = (type: string, clientY: number) => {
+          const event = new Event(type, { bubbles: true, cancelable: true })
+          const point = { identifier: 1, clientX: 100, clientY }
+          Object.assign(event, { touches: type === 'touchend' ? [] : [point], changedTouches: [point] })
+          handle.dispatchEvent(event)
+        }
+        const copies = () => document.querySelectorAll<HTMLElement>('.nuxt-sortable-touch-preview')
+        touch('touchstart', 80)
+        expect(copies(), name).toHaveLength(0)
+        touch('touchmove', 120)
+        expect(emit.start, name).toHaveBeenCalledOnce()
+        expect(copies(), name).toHaveLength(1)
+        const copy = copies()[0]!
+        expect(copy.parentElement, name).toBe(document.body)
+        expect(copy.getAttribute('aria-hidden'), name).toBe('true')
+        expect(copy.style.pointerEvents, name).toBe('none')
+        expect(copy.querySelector('[id]'), name).toBeNull()
+        expect(copy.textContent, name).toContain(name === 'row' ? 'row 11' : 'custom preview')
+        touch('touchmove', 150)
+        // happy-dom lays nothing out, so the row starts at 0: the press offset is 80px (4px, 6px for the slot).
+        expect(copy.style.transform, name).toBe(name === 'row' ? 'translate(0px, 70px)' : 'translate(96px, 144px)')
+        touch('touchend', 150)
+        expect(copies(), name).toHaveLength(0)
+        instance.destroy()
+      }
+    }
+    finally {
+      if (original)
+        Object.defineProperty(document, 'elementFromPoint', original)
+      else
+        Reflect.deleteProperty(document, 'elementFromPoint')
+      container.remove()
+      custom.remove()
+    }
+  })
+
   it('limits touch drags to the handle and cancels on interruption or teardown', () => {
     const container = createVirtualContainer()
     const { ctx, emit } = createContext(container, { handle: '.handle', ignore: 'input' })

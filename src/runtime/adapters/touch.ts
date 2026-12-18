@@ -21,6 +21,43 @@ function underFinger(document: Document, point: Touch) {
   }
 }
 
+/** Class of the copy that follows the finger during a touch drag. */
+export const TOUCH_PREVIEW_CLASS = 'nuxt-sortable-touch-preview'
+
+/**
+ * Touch drags get no browser drag image, so show a copy under the finger instead: the `#preview` slot if the
+ * list has one, otherwise the row itself. It lives on `<body>`, like the `#preview` slot, and never takes input.
+ */
+function createPreview(ctx: EngineContext, row: HTMLElement, press: Touch) {
+  let source: Element = row
+  let rect = row.getBoundingClientRect()
+  let offset = { x: press.clientX - rect.left, y: press.clientY - rect.top }
+  let sized = true
+  ctx.applyDragPreview?.((element, x, y) => {
+    source = element
+    rect = element.getBoundingClientRect()
+    offset = { x, y }
+    sized = false
+  })
+  const preview = source.cloneNode(true) as HTMLElement
+  for (const el of [preview, ...preview.querySelectorAll('[id]')])
+    el.removeAttribute('id')
+  preview.classList.add(TOUCH_PREVIEW_CLASS)
+  preview.setAttribute('aria-hidden', 'true')
+  preview.inert = true
+  preview.style.cssText = [
+    'position:fixed', 'left:0', 'top:0', 'margin:0', 'box-sizing:border-box',
+    `width:${rect.width}px`, sized ? `height:${rect.height}px` : '',
+    'pointer-events:none', 'z-index:2147483647', 'opacity:0.85', 'will-change:transform',
+  ].filter(Boolean).join(';')
+  const place = (to: Touch) => {
+    preview.style.transform = `translate(${to.clientX - offset.x}px, ${to.clientY - offset.y}px)`
+  }
+  place(press)
+  row.ownerDocument.body.appendChild(preview)
+  return { place, remove: () => preview.remove() }
+}
+
 /** Fallback when the browser does not initiate native drag and drop. */
 export function registerTouch(source: TouchList) {
   const { ctx } = source
@@ -32,6 +69,7 @@ export function registerTouch(source: TouchList) {
   let active = false
   let current: TouchList | undefined
   let frame = 0
+  let preview: ReturnType<typeof createPreview> | undefined
 
   function track(point: Touch) {
     cancelAnimationFrame(frame)
@@ -73,6 +111,8 @@ export function registerTouch(source: TouchList) {
     if (!press || !active)
       return
     active = false
+    preview?.remove()
+    preview = undefined
     const dest = point && !ctx.options.disabled ? track(point) : undefined
     cancelAnimationFrame(frame)
     current?.clear()
@@ -109,10 +149,13 @@ export function registerTouch(source: TouchList) {
         || ctx.getIndex(pending.row) !== pending.index || !ctx.canDrag(pending.index))
         return end()
       active = true
+      // Copy the row before the drag starts, so the copy never shows the dragging state.
+      preview = createPreview(ctx, pending.row, pending.point)
       source.begin(pending.index)
     }
     if (event.cancelable)
       event.preventDefault()
+    preview?.place(point)
     track(point)
   }, { passive: false, signal })
 
