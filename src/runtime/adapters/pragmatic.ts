@@ -1,4 +1,5 @@
 import type { CleanupFn } from '@atlaskit/pragmatic-drag-and-drop/types'
+import { createAutoScroll, refreshNativeDrag } from '../core/auto-scroll'
 import type { Edge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/types'
 import type { DropIndicatorHint, EngineAdapter, EngineContext, EngineInstance } from '../core/engine'
 import { registerTouch } from './touch'
@@ -29,8 +30,6 @@ export interface PragmaticApi {
   attachClosestEdge: typeof import('@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/attach-closest-edge').attachClosestEdge
   extractClosestEdge: typeof import('@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/extract-closest-edge').extractClosestEdge
   getReorderDestinationIndex: typeof import('@atlaskit/pragmatic-drag-and-drop-hitbox/util/get-reorder-destination-index').getReorderDestinationIndex
-  autoScrollForElements: typeof import('@atlaskit/pragmatic-drag-and-drop-auto-scroll/element').autoScrollForElements
-  autoScrollWindowForElements: typeof import('@atlaskit/pragmatic-drag-and-drop-auto-scroll/element').autoScrollWindowForElements
 }
 
 interface Registration {
@@ -246,7 +245,21 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
     emit.start(index)
   }
 
-  const removeTouch = registerTouch({
+  const document = container.ownerDocument
+  let nativeTracking: AbortController | undefined
+  let nativeOver: DragEvent | undefined
+  const autoScroll = createAutoScroll(document, () => ctx.options, () => {
+    if (nativeOver)
+      refreshNativeDrag(document, nativeOver)
+  })
+  function stopAutoScroll() {
+    nativeTracking?.abort()
+    nativeTracking = undefined
+    nativeOver = undefined
+    autoScroll.stop()
+  }
+  let scrollInvalidated = false
+  const touch = registerTouch({
     ctx,
     pick(target) {
       pointerTarget = target
@@ -290,15 +303,26 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
   const cleanups: CleanupFn[] = [
     api.monitorForElements({
       canMonitor: ({ source }) => isOwn(source.data),
-      onDragStart: ({ source }) => {
+      onDragStart: ({ source, location }) => {
+        scrollInvalidated = false
+        nativeTracking = new AbortController()
+        document.addEventListener('dragover', (event) => {
+          if (event.isTrusted)
+            nativeOver = event
+        }, { capture: true, signal: nativeTracking.signal })
+        if (location.current.input)
+          autoScroll.move(location.current.input)
         begin(typeof source.data[INDEX] === 'number' ? source.data[INDEX] : -1)
       },
       onDrag: ({ location }) => {
+        if (!scrollInvalidated && location.current.input)
+          autoScroll.move(location.current.input)
         const dest = destination(location.current.dropTargets[0], location.current.input)
         // No indicator when dropping here would not change the order.
         emit.over(dest ? dest.to : null, dest && dest.to !== startIndex ? dest.hint : null)
       },
       onDrop: ({ location }) => {
+        stopAutoScroll()
         dragging = false
         const target = location.current.dropTargets[0]
         const dest = destination(target, location.current.input)
@@ -346,14 +370,7 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
       canDrop: ({ source }) => accepts(source.data),
       getData: () => ({ [INSTANCE]: instanceId, [LIST]: true }),
     }),
-    api.autoScrollWindowForElements({ canScroll: ({ source }) => isOwn(source.data) || isSameGroup(source.data) }),
   ]
-  if (ctx.scrollElement) {
-    cleanups.push(api.autoScrollForElements({
-      element: ctx.scrollElement,
-      canScroll: ({ source }) => isOwn(source.data) || isSameGroup(source.data),
-    }))
-  }
 
   // Items appear and disappear as Vue re-renders (and as a virtual list scrolls).
   const observer = new MutationObserver(() => sync())
@@ -365,8 +382,14 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
       ctx.options = options
     },
     refresh: sync,
+    invalidateDrag() {
+      scrollInvalidated = true
+      stopAutoScroll()
+      touch.invalidate()
+    },
     destroy() {
-      removeTouch()
+      stopAutoScroll()
+      touch.destroy()
       observer.disconnect()
       container.removeEventListener('pointerdown', onPointerDown, true)
       for (const reg of registrations.values())
@@ -400,13 +423,12 @@ export const pragmaticAdapter: EngineAdapter = {
   },
   async mount(ctx) {
     // Loaded lazily so the engine never runs (or ships) on the server.
-    const [adapter, combine, attach, extract, reorder, autoScroll] = await Promise.all([
+    const [adapter, combine, attach, extract, reorder] = await Promise.all([
       import('@atlaskit/pragmatic-drag-and-drop/element/adapter'),
       import('@atlaskit/pragmatic-drag-and-drop/utils/combine'),
       import('@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/attach-closest-edge'),
       import('@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/extract-closest-edge'),
       import('@atlaskit/pragmatic-drag-and-drop-hitbox/util/get-reorder-destination-index'),
-      import('@atlaskit/pragmatic-drag-and-drop-auto-scroll/element'),
     ])
     return createPragmaticInstance({
       draggable: adapter.draggable,
@@ -416,8 +438,6 @@ export const pragmaticAdapter: EngineAdapter = {
       attachClosestEdge: attach.attachClosestEdge,
       extractClosestEdge: extract.extractClosestEdge,
       getReorderDestinationIndex: reorder.getReorderDestinationIndex,
-      autoScrollForElements: autoScroll.autoScrollForElements,
-      autoScrollWindowForElements: autoScroll.autoScrollWindowForElements,
     }, ctx)
   },
 }

@@ -1,4 +1,5 @@
 import type { EngineContext } from '../core/engine'
+import { createAutoScroll } from '../core/auto-scroll'
 
 interface TouchList {
   ctx: EngineContext
@@ -68,11 +69,15 @@ export function registerTouch(source: TouchList) {
   let pending: { point: Touch, row: HTMLElement, index: number, time: number } | undefined
   let active = false
   let current: TouchList | undefined
-  let frame = 0
+  let latest: Touch | undefined
+  let invalidated = false
+  const autoScroll = createAutoScroll(doc, () => ctx.options, () => {
+    if (latest)
+      track(latest)
+  })
   let preview: ReturnType<typeof createPreview> | undefined
 
   function track(point: Touch) {
-    cancelAnimationFrame(frame)
     const hit = underFinger(doc, point)
     if (current && current !== hit?.list)
       current.clear()
@@ -82,26 +87,6 @@ export function registerTouch(source: TouchList) {
     const to = hit.list.hover(hit.hit, point, source)
     if (to === undefined)
       return
-    const { options, scrollElement } = hit.list.ctx
-    const scroller = scrollElement ?? doc.scrollingElement
-    if (scroller) {
-      const rect = scrollElement?.getBoundingClientRect()
-      const x = options.axis === 'horizontal'
-      const pos = x ? point.clientX : point.clientY
-      const start = x ? rect?.left : rect?.top
-      const end = x ? rect?.right : rect?.bottom
-      const size = x ? doc.documentElement.clientWidth : doc.documentElement.clientHeight
-      const step = pos < Math.max(0, start ?? 0) + 28 ? -8 : pos > Math.min(size, end ?? size) - 28 ? 8 : 0
-      if (step) {
-        frame = requestAnimationFrame(() => {
-          const key = x ? 'scrollLeft' : 'scrollTop'
-          const before = scroller[key]
-          scroller[key] += step
-          if (before !== scroller[key])
-            track(point)
-        })
-      }
-    }
     return { to, target: hit.list.ctx.container }
   }
 
@@ -113,8 +98,9 @@ export function registerTouch(source: TouchList) {
     active = false
     preview?.remove()
     preview = undefined
-    const dest = point && !ctx.options.disabled ? track(point) : undefined
-    cancelAnimationFrame(frame)
+    autoScroll.stop()
+    latest = undefined
+    const dest = point && !invalidated && !ctx.options.disabled ? track(point) : undefined
     current?.clear()
     current = undefined
     source.finish()
@@ -149,6 +135,7 @@ export function registerTouch(source: TouchList) {
         || ctx.getIndex(pending.row) !== pending.index || !ctx.canDrag(pending.index))
         return end()
       active = true
+      invalidated = false
       // Copy the row before the drag starts, so the copy never shows the dragging state.
       preview = createPreview(ctx, pending.row, pending.point)
       source.begin(pending.index)
@@ -156,7 +143,11 @@ export function registerTouch(source: TouchList) {
     if (event.cancelable)
       event.preventDefault()
     preview?.place(point)
-    track(point)
+    if (!invalidated) {
+      latest = point
+      autoScroll.move(point)
+      track(point)
+    }
   }, { passive: false, signal })
 
   ctx.container.addEventListener('touchend', (event) => {
@@ -171,9 +162,16 @@ export function registerTouch(source: TouchList) {
       pending = undefined
   }, { capture: true, signal })
   lists.set(root, source)
-  return () => {
-    listeners.abort()
-    lists.delete(root)
-    end()
+  return {
+    invalidate() {
+      invalidated = true
+      autoScroll.stop()
+      current?.clear()
+    },
+    destroy() {
+      listeners.abort()
+      lists.delete(root)
+      end()
+    },
   }
 }

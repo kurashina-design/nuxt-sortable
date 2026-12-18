@@ -288,14 +288,6 @@ describe('Pragmatic adapter', () => {
     expect(fake.draggableOf(row(container, 3))).toBeDefined()
   })
 
-  it('auto-scrolls the scroll element when one is given', () => {
-    const fake = createFakePragmatic()
-    const container = createVirtualContainer()
-    const scrollElement = document.createElement('div')
-    createPragmaticInstance(fake.api, createContext(container, {}, { scrollElement }).ctx)
-    expect(fake.autoScroll).toHaveBeenCalledWith(expect.objectContaining({ element: scrollElement }))
-  })
-
   it('cleans up everything on destroy', () => {
     const fake = createFakePragmatic()
     const container = createVirtualContainer()

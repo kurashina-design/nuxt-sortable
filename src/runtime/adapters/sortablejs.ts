@@ -1,4 +1,5 @@
 import type Sortable from 'sortablejs'
+import { createAutoScroll, refreshNativeDrag } from '../core/auto-scroll'
 import type { EngineAdapter, EngineContext, EngineInstance, ResolvedEngineOptions } from '../core/engine'
 import { reorderAxis } from '../core/grid'
 
@@ -36,15 +37,17 @@ function hitTest(document: Document, event: Event): EventTarget | null {
 const RESERVED_CALLBACKS = ['onStart', 'onEnd', 'onChange', 'onClone', 'setData', 'onMove'] as const
 
 /**
- * Options the module owns. User `engineOptions` with these names are ignored: SortableJS would move
- * elements between lists without the module updating the arrays, and `sort` is the `reorder` option.
+ * Options the module owns for transfers, reordering and edge scrolling.
  */
-const OWNED_OPTIONS = ['group', 'sort'] as const
+const SCROLL_OPTIONS = ['scroll', 'scrollSensitivity', 'scrollSpeed', 'bubbleScroll', 'forceAutoScrollFallback'] as const
+const OWNED_OPTIONS = ['group', 'sort', ...SCROLL_OPTIONS] as const
+let warnedScrollOptions = false
 
 export function toSortableOptions(options: ResolvedEngineOptions): SortableOptions {
   const a = options.activation
   const result: SortableOptions = {
     disabled: options.disabled,
+    scroll: false,
     // Items can still be dragged to other lists of the group.
     sort: options.reorder,
     // Our `itemSelector` always targets direct children.
@@ -68,6 +71,16 @@ export function toSortableOptions(options: ResolvedEngineOptions): SortableOptio
 export function createSortableJsInstance(SortableCtor: typeof Sortable, ctx: EngineContext): EngineInstance {
   const { container, emit } = ctx
   const user = (ctx.engineOptions ?? {}) as Partial<SortableOptions> & Record<string, unknown>
+  if (import.meta.dev && !warnedScrollOptions && SCROLL_OPTIONS.some(key => Object.hasOwn(user, key))) {
+    warnedScrollOptions = true
+    console.warn('[nuxt-sortable] Scroll settings in engineOptions are ignored because the module manages auto-scroll.')
+  }
+  const document = container.ownerDocument
+  let nativeOver: DragEvent | undefined
+  const autoScroll = createAutoScroll(document, () => ctx.options, () => {
+    if (nativeOver)
+      refreshNativeDrag(document, nativeOver)
+  })
 
   let dragged: HTMLElement | null = null
   let originalNext: Node | null = null
@@ -108,12 +121,15 @@ export function createSortableJsInstance(SortableCtor: typeof Sortable, ctx: Eng
   }
 
   function trackDrag() {
-    const document = container.ownerDocument
     tracking = new AbortController()
     const listener = { capture: true, signal: tracking.signal, passive: true }
     const track = (event: Event) => {
+      if (event.type === 'dragover' && event.isTrusted)
+        nativeOver = event as DragEvent
       hovered = listAt(hitTest(document, event))
       refreshOver()
+      if (!escaped)
+        autoScroll.move((event as TouchEvent).changedTouches?.[0] ?? event as MouseEvent)
     }
     for (const type of ['dragover', 'pointermove', 'mousemove', 'touchmove'])
       document.addEventListener(type, track, listener)
@@ -126,12 +142,14 @@ export function createSortableJsInstance(SortableCtor: typeof Sortable, ctx: Eng
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') {
         escaped = true
-        showOver()
+        stopTracking()
       }
     }, listener)
   }
 
   function stopTracking() {
+    autoScroll.stop()
+    nativeOver = undefined
     tracking?.abort()
     tracking = undefined
     if (dragged)
@@ -195,6 +213,9 @@ export function createSortableJsInstance(SortableCtor: typeof Sortable, ctx: Eng
       hovered = shown = ctx
       updateDrag.set(evt.item, refreshOver)
       trackDrag()
+      const start = (evt as SortableEvent).originalEvent
+      if (start)
+        autoScroll.move((start as TouchEvent).changedTouches?.[0] ?? start as MouseEvent)
       emit.start(startIndex)
       ;(user.onStart as SortableOptions['onStart'])?.(evt)
     },
@@ -251,7 +272,7 @@ export function createSortableJsInstance(SortableCtor: typeof Sortable, ctx: Eng
       restoreDom()
       invalidated = true
       escaped = true
-      showOver()
+      stopTracking()
     },
     refresh() {
       // SortableJS discovers items from the container on each drag; nothing to do.
