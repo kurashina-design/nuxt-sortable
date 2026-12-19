@@ -33,16 +33,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@atlaskit/pragmatic-drag-and-drop-auto-scroll@npm:^3.2.1":
-  version: 3.2.1
-  resolution: "@atlaskit/pragmatic-drag-and-drop-auto-scroll@npm:3.2.1"
-  dependencies:
-    "@atlaskit/pragmatic-drag-and-drop": "npm:^4.0.0"
-    "@babel/runtime": "npm:^7.0.0"
-  checksum: 10c0/861c6407cf603c9ed86e567839ee965365389be6f43c63a1060e64397e749fa699188d857168111e758fc87dda4ae32034c8a0f3aaa363185525f35830e916a6
-  languageName: node
-  linkType: hard
-
 "@atlaskit/pragmatic-drag-and-drop-hitbox@npm:^3.0.0":
   version: 3.0.0
   resolution: "@atlaskit/pragmatic-drag-and-drop-hitbox@npm:3.0.0"
@@ -1522,7 +1512,6 @@ __metadata:
   resolution: "@kurashina-design/nuxt-sortable@workspace:."
   dependencies:
     "@atlaskit/pragmatic-drag-and-drop": "npm:^4.0.0"
-    "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "npm:^3.2.1"
     "@atlaskit/pragmatic-drag-and-drop-hitbox": "npm:^3.0.0"
     "@nuxt/devtools": "npm:^3.4.2"
     "@nuxt/eslint-config": "npm:^1.17.0"
@@ -1545,13 +1534,10 @@ __metadata:
     vue-tsc: "npm:^3.3.12"
   peerDependencies:
     "@atlaskit/pragmatic-drag-and-drop": ^4.0.0
-    "@atlaskit/pragmatic-drag-and-drop-auto-scroll": ^3.2.1
     "@atlaskit/pragmatic-drag-and-drop-hitbox": ^3.0.0
     "@tanstack/vue-virtual": ^3.13.0
   peerDependenciesMeta:
     "@atlaskit/pragmatic-drag-and-drop":
-      optional: true
-    "@atlaskit/pragmatic-drag-and-drop-auto-scroll":
       optional: true
     "@atlaskit/pragmatic-drag-and-drop-hitbox":
       optional: true
@@ -11712,7 +11698,6 @@ __metadata:
   resolution: "nuxt-sortable-site@workspace:site"
   dependencies:
     "@atlaskit/pragmatic-drag-and-drop": "npm:^4.0.0"
-    "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "npm:^3.2.1"
     "@atlaskit/pragmatic-drag-and-drop-hitbox": "npm:^3.0.0"
     "@iconify-json/lucide": "npm:^1.2.160"
     "@iconify-json/simple-icons": "npm:^1.2.104"

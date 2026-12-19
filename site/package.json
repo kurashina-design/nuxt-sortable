@@ -11,7 +11,6 @@
   },
   "dependencies": {
     "@atlaskit/pragmatic-drag-and-drop": "^4.0.0",
-    "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "^3.2.1",
     "@atlaskit/pragmatic-drag-and-drop-hitbox": "^3.0.0",
     "@iconify-json/lucide": "^1.2.160",
     "@iconify-json/simple-icons": "^1.2.104",

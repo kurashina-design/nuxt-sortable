@@ -1,4 +1,3 @@
-import { vi } from 'vitest'
 import type { PragmaticApi } from '../../../src/runtime/adapters/pragmatic'
 
 type Data = Record<string | symbol, unknown>
@@ -37,7 +36,7 @@ export interface DragStep {
 
 interface MonitorEntry {
   canMonitor?: (args: { source: { data: Data } }) => boolean
-  onDragStart?: (args: { source: { data: Data } }) => void
+  onDragStart?: (args: { source: { data: Data }, location: { current: { input?: Input } } }) => void
   onDrag?: (args: { location: Location, source: { data: Data } }) => void
   onDrop?: (args: { location: Location, source: { data: Data } }) => void
 }
@@ -50,7 +49,6 @@ export function createFakePragmatic() {
   const draggables = new Set<DraggableEntry>()
   const dropTargets = new Set<DropTargetEntry>()
   const monitors = new Set<MonitorEntry>()
-  const autoScroll = vi.fn()
   let pendingEdge: Edge = 'bottom'
 
   const register = <T>(set: Set<T>, entry: T) => {
@@ -79,11 +77,6 @@ export function createFakePragmatic() {
         return isGoingAfter ? indexOfTarget : indexOfTarget - 1
       return isGoingAfter ? indexOfTarget + 1 : indexOfTarget
     }) as PragmaticApi['getReorderDestinationIndex'],
-    autoScrollForElements: ((args: unknown) => {
-      autoScroll(args)
-      return () => {}
-    }) as PragmaticApi['autoScrollForElements'],
-    autoScrollWindowForElements: (() => () => {}) as PragmaticApi['autoScrollWindowForElements'],
   }
 
   const draggableOf = (el: Element) => [...draggables].find(d => d.element === el)
@@ -101,7 +94,7 @@ export function createFakePragmatic() {
       return false
     const sourceData = { data: d.getInitialData?.({}) ?? {} }
     const active = [...monitors].filter(m => !m.canMonitor || m.canMonitor({ source: sourceData }))
-    active.forEach(m => m.onDragStart?.({ source: sourceData }))
+    active.forEach(m => m.onDragStart?.({ source: sourceData, location: { current: {} } }))
     let location: Location | undefined
     for (const step of steps) {
       pendingEdge = step.edge ?? 'bottom'
@@ -121,5 +114,5 @@ export function createFakePragmatic() {
     return true
   }
 
-  return { api, draggables, dropTargets, monitors, autoScroll, draggableOf, dropTargetOf, drag, dragPath }
+  return { api, draggables, dropTargets, monitors, draggableOf, dropTargetOf, drag, dragPath }
 }

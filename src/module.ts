@@ -27,7 +27,6 @@ export type {
 const VIRTUAL_DEPENDENCIES = [
   '@atlaskit/pragmatic-drag-and-drop',
   '@atlaskit/pragmatic-drag-and-drop-hitbox',
-  '@atlaskit/pragmatic-drag-and-drop-auto-scroll',
   '@tanstack/vue-virtual',
 ]
 
@@ -44,8 +43,7 @@ export interface ModuleOptions {
   /**
    * Register `<SortableVirtualList>`. Default: `false`.
    * Requires the optional dependencies `@atlaskit/pragmatic-drag-and-drop`,
-   * `@atlaskit/pragmatic-drag-and-drop-hitbox`, `@atlaskit/pragmatic-drag-and-drop-auto-scroll`
-   * and `@tanstack/vue-virtual`.
+   * `@atlaskit/pragmatic-drag-and-drop-hitbox` and `@tanstack/vue-virtual`.
    */
   virtual?: boolean
 }
