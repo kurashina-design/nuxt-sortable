@@ -9,6 +9,7 @@ import type { Locator, Page } from 'playwright-core'
  */
 describe('browser', async () => {
   await setup({
+    port: 4560,
     rootDir: fileURLToPath(new URL('../fixtures/basic', import.meta.url)),
     browser: true,
     browserOptions: { type: 'chromium', launch: process.env.TEST_CHROME ? { channel: 'chrome' } : {} },
