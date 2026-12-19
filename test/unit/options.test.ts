@@ -37,6 +37,14 @@ describe('unsupportedOptions', () => {
 })
 
 describe('toSortableOptions', () => {
+  it('uses the midpoint as the swap boundary', () => {
+    expect(toSortableOptions(resolveOptions(undefined, {}, false))).toMatchObject({
+      swapThreshold: 1,
+      invertSwap: true,
+      invertedSwapThreshold: 1,
+    })
+  })
+
   it('uses the explicit default and reverses the reorder axis for grids', () => {
     expect(toSortableOptions(resolveOptions(undefined, {}, false)).direction).toBe('vertical')
     expect(toSortableOptions(resolveOptions(undefined, { columns: 4 }, false)).direction).toBe('horizontal')

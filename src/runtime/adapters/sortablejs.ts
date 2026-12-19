@@ -40,14 +40,19 @@ const RESERVED_CALLBACKS = ['onStart', 'onEnd', 'onChange', 'onClone', 'setData'
  * Options the module owns for transfers, reordering and edge scrolling.
  */
 const SCROLL_OPTIONS = ['scroll', 'scrollSensitivity', 'scrollSpeed', 'bubbleScroll', 'forceAutoScrollFallback'] as const
-const OWNED_OPTIONS = ['group', 'sort', ...SCROLL_OPTIONS] as const
+const SWAP_OPTIONS = ['swapThreshold', 'invertSwap', 'invertedSwapThreshold'] as const
+const OWNED_OPTIONS = ['group', 'sort', ...SCROLL_OPTIONS, ...SWAP_OPTIONS] as const
 let warnedScrollOptions = false
+let warnedSwapOptions = false
 
 export function toSortableOptions(options: ResolvedEngineOptions): SortableOptions {
   const a = options.activation
   const result: SortableOptions = {
     disabled: options.disabled,
     scroll: false,
+    swapThreshold: 1,
+    invertSwap: true,
+    invertedSwapThreshold: 1,
     // Items can still be dragged to other lists of the group.
     sort: options.reorder,
     // Our `itemSelector` always targets direct children.
@@ -74,6 +79,10 @@ export function createSortableJsInstance(SortableCtor: typeof Sortable, ctx: Eng
   if (import.meta.dev && !warnedScrollOptions && SCROLL_OPTIONS.some(key => Object.hasOwn(user, key))) {
     warnedScrollOptions = true
     console.warn('[nuxt-sortable] Scroll settings in engineOptions are ignored because the module manages auto-scroll.')
+  }
+  if (import.meta.dev && !warnedSwapOptions && SWAP_OPTIONS.some(key => Object.hasOwn(user, key))) {
+    warnedSwapOptions = true
+    console.warn('[nuxt-sortable] Swap settings in engineOptions are ignored because the module manages the drop position.')
   }
   const document = container.ownerDocument
   let nativeOver: DragEvent | undefined
