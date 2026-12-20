@@ -133,6 +133,47 @@ describe('Pragmatic adapter', () => {
     }
   })
 
+  it('keeps a touch press on the fallback when the browser starts a native drag on a long press', () => {
+    const container = createVirtualContainer()
+    const { ctx, emit } = createContext(container, { handle: '.handle' })
+    const instance = createPragmaticInstance(createFakePragmatic().api, ctx)
+    const handle = row(container, 10).querySelector('.handle')!
+    const point = { identifier: 1, clientX: 100, clientY: 80 }
+    const touch = (type: string, y: number) => {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.assign(event, { touches: [{ ...point, clientY: y }], changedTouches: [point] })
+      handle.dispatchEvent(event)
+    }
+    const dragstart = () => {
+      const event = new Event('dragstart', { bubbles: true, cancelable: true })
+      handle.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    const original = Object.getOwnPropertyDescriptor(document, 'elementFromPoint')
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => null })
+    try {
+      // A mouse drag (no touch press) keeps the native drag.
+      expect(dragstart()).toBe(false)
+      touch('touchstart', 80)
+      // Long press: the browser starts a native drag before the finger moves.
+      expect(dragstart()).toBe(true)
+      touch('touchmove', 120)
+      expect(emit.start).toHaveBeenCalledExactlyOnceWith(10)
+      expect(dragstart()).toBe(true)
+      touch('touchcancel', 120)
+      expect(emit.cancel).toHaveBeenCalledTimes(1)
+      expect(dragstart()).toBe(false)
+    }
+    finally {
+      instance.destroy()
+      if (original)
+        Object.defineProperty(document, 'elementFromPoint', original)
+      else
+        Reflect.deleteProperty(document, 'elementFromPoint')
+      container.remove()
+    }
+  })
+
   it('registers every rendered item as a draggable and a drop target, plus the list itself', () => {
     const fake = createFakePragmatic()
     const container = createVirtualContainer()

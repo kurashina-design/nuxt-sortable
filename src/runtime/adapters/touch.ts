@@ -61,7 +61,7 @@ function createPreview(ctx: EngineContext, row: HTMLElement, press: Touch) {
   return { place, remove: () => preview.remove() }
 }
 
-/** Fallback when the browser does not initiate native drag and drop. */
+/** Touch drags, in place of native drag and drop (which some browsers start on a long press). */
 export function registerTouch(source: TouchList) {
   const { ctx } = source
   const root = ctx.scrollElement ?? ctx.container
@@ -98,6 +98,7 @@ export function registerTouch(source: TouchList) {
     if (!press || !active)
       return
     active = false
+    doc.getSelection()?.removeAllRanges()
     preview?.remove()
     preview = undefined
     autoScroll.stop()
@@ -138,6 +139,8 @@ export function registerTouch(source: TouchList) {
         return end()
       active = true
       invalidated = false
+      // A long press that the browser did not turn into a native drag selects text (iOS Safari).
+      doc.getSelection()?.removeAllRanges()
       // Copy the row before the drag starts, so the copy never shows the dragging state.
       preview = createPreview(ctx, pending.row, pending.point)
       source.begin(pending.index)
@@ -157,11 +160,12 @@ export function registerTouch(source: TouchList) {
       end(event.changedTouches[0])
   }, { signal })
   ctx.container.addEventListener('touchcancel', () => end(), { signal })
+  // A touch press always uses this fallback, even where the browser would start a native drag on a long
+  // press (Android Chrome). The browser places its own drag image there (centred on the finger, ignoring
+  // the position the list asks for), while the copy here is held like the image of a mouse drag.
   ctx.container.addEventListener('dragstart', (event) => {
-    if (active)
+    if (active || pending)
       event.preventDefault()
-    else
-      pending = undefined
   }, { capture: true, signal })
   lists.set(root, source)
   return {
