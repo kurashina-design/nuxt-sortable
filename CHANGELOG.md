@@ -1,6 +1,38 @@
 # Changelog
 
 
+## v0.3.0
+
+[compare changes](https://github.com/kurashina-design/nuxt-sortable/compare/v0.2.0...v0.3.0)
+
+### Behaviour changes
+
+- `<SortableList>` and `useSortable` now switch items where `<SortableVirtualList>` does: when the dragged item's centre passes the centre of a neighbouring item. Before, the regular list switched as soon as the pointer entered the neighbour.
+- The drag image, the touch copy and the `#preview` image are held at the item's centre along the reorder axis (both axes in a grid). At drag start the image can shift by up to half an item.
+- `swapThreshold`, `invertSwap`, `invertedSwapThreshold`, `fallbackOffset` and SortableJS's scroll options in `engineOptions` are now managed by the module and ignored.
+
+### Notes
+
+- `@atlaskit/pragmatic-drag-and-drop-auto-scroll` is no longer needed for `virtual: true`. You can remove it. Keeping it installed does no harm, so this is not a breaking change, although the commit is marked as one.
+- The touch fallback of `<SortableVirtualList>` has not been checked on a real Android device yet.
+
+### 🚀 Enhancements
+
+- **virtual:** Fall back to touch events when native dragging does not start ([cd2fd01](https://github.com/kurashina-design/nuxt-sortable/commit/cd2fd01))
+- **virtual:** Show a copy of the row under the finger during touch drags ([eb2c95c](https://github.com/kurashina-design/nuxt-sortable/commit/eb2c95c))
+- Share edge auto-scroll across drag adapters ([e44e715](https://github.com/kurashina-design/nuxt-sortable/commit/e44e715))
+- **virtual:** Drop the auto-scroll optional dependency ([ff603fd](https://github.com/kurashina-design/nuxt-sortable/commit/ff603fd))
+- **list:** Switch items at the neighbour's centre ([8466094](https://github.com/kurashina-design/nuxt-sortable/commit/8466094))
+- **list:** Hold the drag image at the item's centre ([3a960ef](https://github.com/kurashina-design/nuxt-sortable/commit/3a960ef))
+
+### 🩹 Fixes
+
+- Stop edge scrolling on release even without an engine drop event ([b389322](https://github.com/kurashina-design/nuxt-sortable/commit/b389322))
+
+### ❤️ Contributors
+
+- Tomohiro Kaneda ([@kurashina-design](https://github.com/kurashina-design))
+
 ## v0.2.0
 
 [compare changes](https://github.com/kurashina-design/nuxt-sortable/compare/v0.1.0...v0.2.0)
