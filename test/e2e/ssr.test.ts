@@ -4,6 +4,7 @@ import { $fetch, fetch, setup } from '@nuxt/test-utils/e2e'
 
 describe('ssr', async () => {
   await setup({
+    port: 4580,
     rootDir: fileURLToPath(new URL('../fixtures/basic', import.meta.url)),
   })
 

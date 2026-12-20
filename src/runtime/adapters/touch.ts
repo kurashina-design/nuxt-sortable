@@ -1,5 +1,6 @@
 import type { EngineContext } from '../core/engine'
 import { createAutoScroll } from '../core/auto-scroll'
+import { holdPoint } from '../core/grid'
 
 interface TouchList {
   ctx: EngineContext
@@ -32,7 +33,8 @@ export const TOUCH_PREVIEW_CLASS = 'nuxt-sortable-touch-preview'
 function createPreview(ctx: EngineContext, row: HTMLElement, press: Touch) {
   let source: Element = row
   let rect = row.getBoundingClientRect()
-  let offset = { x: press.clientX - rect.left, y: press.clientY - rect.top }
+  // Held at the row's centre on the reorder axis, like the browser's drag image (see `holdPoint`).
+  let offset = holdPoint(rect, { x: press.clientX - rect.left, y: press.clientY - rect.top }, ctx.options)
   let sized = true
   ctx.applyDragPreview?.((element, x, y) => {
     source = element
