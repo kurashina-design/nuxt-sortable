@@ -14,7 +14,7 @@ import type { Ref } from 'vue'
 import type { DropIndicatorHint, EngineAdapter, EngineInstance, EngineTransfer } from './engine'
 import { announce } from './announce'
 import { captureFocus } from './focus'
-import { reorderAxis } from './grid'
+import { holdPoint, reorderAxis } from './grid'
 import { announcementText, keyboardAction } from './keyboard'
 import { isIndex, moveItem } from './list'
 import { resolveOptions, unsupportedOptions } from './options'
@@ -302,8 +302,7 @@ export function createUseSortable(config: CreateUseSortableConfig) {
       preview.style.top = '0px'
       preview.style.left = '0px'
       const rect = preview.getBoundingClientRect()
-      const x = Math.min(Math.max(pressOffset.x, 0), rect.width)
-      const y = Math.min(Math.max(pressOffset.y, 0), rect.height)
+      const { x, y } = holdPoint(rect, pressOffset, resolve())
       setDragImage(preview, x, y)
       requestAnimationFrame(() => {
         preview.style.cssText = style

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { resolveOptions, unsupportedOptions } from '../../src/runtime/core/options'
 import { sortableJsAdapter, toSortableOptions } from '../../src/runtime/adapters/sortablejs'
 import { pragmaticAdapter } from '../../src/runtime/adapters/pragmatic'
+import { holdPoint } from '../../src/runtime/core/grid'
 
 describe('resolveOptions', () => {
   it('lets per-call options override global defaults, ignoring undefined', () => {
@@ -68,5 +69,20 @@ describe('toSortableOptions', () => {
       delayOnTouchOnly: true,
       disabled: true,
     })
+  })
+})
+
+describe('holdPoint', () => {
+  const size = { width: 200, height: 40 }
+  const grab = { x: 30, y: 35 }
+  it('centres the drag image on the reorder axis and keeps the grab point on the other', () => {
+    expect(holdPoint(size, grab, { axis: 'vertical', columns: 1 })).toEqual({ x: 30, y: 20 })
+    expect(holdPoint(size, grab, { axis: 'horizontal', columns: 1 })).toEqual({ x: 100, y: 35 })
+  })
+  it('centres it on both axes in a grid', () => {
+    expect(holdPoint(size, grab, { axis: 'vertical', columns: 3 })).toEqual({ x: 100, y: 20 })
+  })
+  it('clamps the grab point to the image', () => {
+    expect(holdPoint(size, { x: -5, y: 90 }, { axis: 'horizontal', columns: 1 })).toEqual({ x: 100, y: 40 })
   })
 })

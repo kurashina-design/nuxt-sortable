@@ -3,7 +3,7 @@ import { createAutoScroll, refreshNativeDrag } from '../core/auto-scroll'
 import type { Edge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/types'
 import type { DropIndicatorHint, EngineAdapter, EngineContext, EngineInstance } from '../core/engine'
 import { registerTouch } from './touch'
-import { reorderAxis } from '../core/grid'
+import { holdPoint, reorderAxis } from '../core/grid'
 
 /**
  * Pragmatic drag and drop adapter. Together with `../adapters/sortablejs.ts`, this is the only place
@@ -113,9 +113,21 @@ export function createPragmaticInstance(api: PragmaticApi, ctx: EngineContext): 
         dragHandle: handle ?? undefined,
         canDrag: () => canDragItem(el, handle),
         getInitialData: () => ({ [INSTANCE]: instanceId, [INDEX]: ctx.getIndex(el), [GROUP]: group }),
-        onGenerateDragPreview: ({ nativeSetDragImage }) => {
-          if (nativeSetDragImage)
-            ctx.applyDragPreview?.((element, x, y) => nativeSetDragImage(element, x, y))
+        onGenerateDragPreview: ({ nativeSetDragImage, location }) => {
+          if (!nativeSetDragImage)
+            return
+          let custom = false
+          ctx.applyDragPreview?.((element, x, y) => {
+            custom = true
+            nativeSetDragImage(element, x, y)
+          })
+          if (!custom) {
+            // Hold the image at the item's centre on the reorder axis (see `holdPoint`).
+            const rect = el.getBoundingClientRect()
+            const input = location.current.input
+            const { x, y } = holdPoint(rect, { x: input.clientX - rect.left, y: input.clientY - rect.top }, ctx.options)
+            nativeSetDragImage(el, x, y)
+          }
         },
       }),
       api.dropTargetForElements({

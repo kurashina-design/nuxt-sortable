@@ -441,8 +441,8 @@ describe('browser', async () => {
     await drag(page, rows.nth(1), rows.nth(3), 'after')
     expect(await text(page, 'preview-list-state')).toBe('a,c,d,b')
     const [image] = await images() as { className: string, text: string, y: number, top: number, width: number }[]
-    // Shown in the viewport while the browser takes the snapshot, held where the item was pressed (clamped).
-    expect(image).toMatchObject({ className: 'nuxt-sortable-preview', text: 'Moving b from 1', top: 0, y: 20 })
+    // Shown in the viewport while the browser takes the snapshot, held at its centre on the reorder axis.
+    expect(image).toMatchObject({ className: 'nuxt-sortable-preview', text: 'Moving b from 1', top: 0, y: 10 })
     expect(Math.round(image!.width)).toBe(Math.round(listWidth))
     // Back off screen afterwards.
     const top = await page.locator('.nuxt-sortable-preview').first().evaluate(el => el.getBoundingClientRect().top)

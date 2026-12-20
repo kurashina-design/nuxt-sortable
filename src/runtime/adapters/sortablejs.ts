@@ -1,7 +1,7 @@
 import type Sortable from 'sortablejs'
 import { createAutoScroll, refreshNativeDrag } from '../core/auto-scroll'
 import type { EngineAdapter, EngineContext, EngineInstance, ResolvedEngineOptions } from '../core/engine'
-import { reorderAxis } from '../core/grid'
+import { holdPoint, reorderAxis } from '../core/grid'
 
 /**
  * SortableJS adapter. This is the ONLY file allowed to depend on `sortablejs`.
@@ -34,14 +34,14 @@ function hitTest(document: Document, event: Event): EventTarget | null {
 }
 
 /** Callbacks the adapter relies on. User `engineOptions` with these names are chained, never replace them. */
-const RESERVED_CALLBACKS = ['onStart', 'onEnd', 'onChange', 'onClone', 'setData', 'onMove'] as const
+const RESERVED_CALLBACKS = ['onChoose', 'onStart', 'onEnd', 'onChange', 'onClone', 'setData', 'onMove'] as const
 
 /**
  * Options the module owns for transfers, reordering and edge scrolling.
  */
 const SCROLL_OPTIONS = ['scroll', 'scrollSensitivity', 'scrollSpeed', 'bubbleScroll', 'forceAutoScrollFallback'] as const
 const SWAP_OPTIONS = ['swapThreshold', 'invertSwap', 'invertedSwapThreshold'] as const
-const OWNED_OPTIONS = ['group', 'sort', ...SCROLL_OPTIONS, ...SWAP_OPTIONS] as const
+const OWNED_OPTIONS = ['group', 'sort', 'fallbackOffset', ...SCROLL_OPTIONS, ...SWAP_OPTIONS] as const
 let warnedScrollOptions = false
 let warnedSwapOptions = false
 
@@ -92,6 +92,8 @@ export function createSortableJsInstance(SortableCtor: typeof Sortable, ctx: Eng
   })
 
   let dragged: HTMLElement | null = null
+  // Where the pointer pressed the dragged item, relative to its top-left corner.
+  let grab = { x: 0, y: 0 }
   let originalNext: Node | null = null
   let startIndex = -1
   let hovered: EngineContext | undefined
@@ -208,8 +210,27 @@ export function createSortableJsInstance(SortableCtor: typeof Sortable, ctx: Eng
     setData(dataTransfer, dragEl) {
       // SortableJS's default.
       dataTransfer.setData('Text', dragEl.textContent ?? '')
-      ctx.applyDragPreview?.((element, x, y) => dataTransfer.setDragImage(element, x, y))
+      let custom = false
+      ctx.applyDragPreview?.((element, x, y) => {
+        custom = true
+        dataTransfer.setDragImage(element, x, y)
+      })
+      if (!custom) {
+        const { x, y } = holdPoint(dragEl.getBoundingClientRect(), grab, ctx.options)
+        dataTransfer.setDragImage(dragEl, x, y)
+      }
       ;(user.setData as SortableOptions['setData'])?.(dataTransfer, dragEl)
+    },
+    onChoose(evt) {
+      // Hold the image that follows the pointer at the item's centre on the reorder axis (see `holdPoint`).
+      const press = (evt as SortableEvent).originalEvent
+      const point = (press as TouchEvent | undefined)?.touches?.[0] ?? press as MouseEvent | undefined
+      const rect = evt.item.getBoundingClientRect()
+      grab = point ? { x: point.clientX - rect.left, y: point.clientY - rect.top } : { x: rect.width / 2, y: rect.height / 2 }
+      const hold = holdPoint(rect, grab, ctx.options)
+      // SortableJS's own copy on touch screens: shift it by the difference.
+      sortable.option('fallbackOffset', { x: grab.x - hold.x, y: grab.y - hold.y })
+      ;(user.onChoose as SortableOptions['onChoose'])?.(evt)
     },
     onClone(evt) {
       cloned = evt.clone

@@ -71,8 +71,9 @@ describe('Pragmatic adapter', () => {
         expect(copy.querySelector('[id]'), name).toBeNull()
         expect(copy.textContent, name).toContain(name === 'row' ? 'row 11' : 'custom preview')
         touch('touchmove', 150)
-        // happy-dom lays nothing out, so the row starts at 0: the press offset is 80px (4px, 6px for the slot).
-        expect(copy.style.transform, name).toBe(name === 'row' ? 'translate(0px, 70px)' : 'translate(96px, 144px)')
+        // happy-dom lays nothing out, so the row has no size: it is held at its centre, (0, 0). The slot keeps
+        // the point the list gives it (4px, 6px).
+        expect(copy.style.transform, name).toBe(name === 'row' ? 'translate(100px, 150px)' : 'translate(96px, 144px)')
         touch('touchend', 150)
         expect(copies(), name).toHaveLength(0)
         instance.destroy()
