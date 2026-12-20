@@ -1,6 +1,6 @@
 {
   "name": "@kurashina-design/nuxt-sortable",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "SSR-safe sortable lists for Nuxt with one API across drag-and-drop engines, including virtual scrolling / SSR に対応した Nuxt 用の並べ替えリスト。ドラッグ＆ドロップのエンジンによらず同じ API で書け、仮想スクロールにも対応",
   "repository": {
     "type": "git",

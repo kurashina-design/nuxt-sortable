@@ -1,6 +1,26 @@
 # Changelog
 
 
+## v0.3.1
+
+[compare changes](https://github.com/kurashina-design/nuxt-sortable/compare/v0.3.0...v0.3.1)
+
+### 🩹 Fixes
+
+- **virtual:** Keep touch drags on the touch fallback ([d9d41a1](https://github.com/kurashina-design/nuxt-sortable/commit/d9d41a1)). On a long press, Android Chrome and iOS Safari used to start a native drag, and Android centred the drag image on the finger, so part of the row could leave the screen. Touch drags in `<SortableVirtualList>` now always show the copy held like in `<SortableList>`. Mouse drags are unchanged.
+
+### 📖 Documentation
+
+- Explain how the two lists differ when a drag reverses ([3360630](https://github.com/kurashina-design/nuxt-sortable/commit/3360630))
+
+### Notes
+
+- Touch was checked on the Android emulator (API 36.1, Chrome 134) and the iOS simulator (iOS 26.5). Real devices have not been checked.
+
+### ❤️ Contributors
+
+- Tomohiro Kaneda ([@kurashina-design](https://github.com/kurashina-design))
+
 ## v0.3.0
 
 [compare changes](https://github.com/kurashina-design/nuxt-sortable/compare/v0.2.0...v0.3.0)
