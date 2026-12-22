@@ -7,7 +7,7 @@
 
 Sortable lists for Nuxt. SSR-safe, auto-imported, fully typed, and engine-agnostic. Includes a virtual-scroll list for very long lists.
 
-A maintained alternative to the abandoned Vue.Draggable / vue.draggable.next, built for Nuxt.
+An alternative to Vue.Draggable / vue.draggable.next, built for Nuxt.
 
 - [✨ Release Notes](/CHANGELOG.md)
 
