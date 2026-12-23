@@ -6,14 +6,18 @@ const localePath = useLocalePath()
 const switchLocalePath = useSwitchLocalePath()
 const route = useRoute()
 const head = useLocaleHead()
+// Pages redirects to the address with a trailing slash, so that one is canonical, as in sitemap.xml.
+function withSlash<T>(url: T) {
+  return typeof url === 'string' && !url.endsWith('/') ? `${url}/` : url
+}
 
 const otherLocale = computed(() => (locale.value === 'ja' ? 'en' : 'ja'))
 const repository = 'https://github.com/kurashina-design/nuxt-sortable'
 
 useHead(() => ({
   htmlAttrs: { lang: head.value.htmlAttrs?.lang },
-  link: head.value.link,
-  meta: head.value.meta,
+  link: head.value.link?.map(l => ({ ...l, href: withSlash(l.href) })),
+  meta: head.value.meta?.map(m => (m.property === 'og:url' ? { ...m, content: withSlash(m.content) } : m)),
   titleTemplate: (title?: string) => (title && title !== 'nuxt-sortable' ? `${title} · nuxt-sortable` : 'nuxt-sortable'),
 }))
 
