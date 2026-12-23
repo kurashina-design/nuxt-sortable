@@ -1,4 +1,5 @@
 const baseURL = process.env.NUXT_APP_BASE_URL || '/'
+const siteOrigin = process.env.SITE_ORIGIN || 'https://nuxt-sortable.kurashina.jp'
 
 export default defineNuxtConfig({
   // The module comes from this repository (Yarn workspace), so the site always shows the current code.
@@ -53,7 +54,7 @@ export default defineNuxtConfig({
   },
 
   i18n: {
-    baseUrl: process.env.SITE_ORIGIN || 'https://nuxt-sortable.kurashina.jp',
+    baseUrl: siteOrigin,
     defaultLocale: 'en',
     strategy: 'prefix_except_default',
     detectBrowserLanguage: false,
@@ -67,6 +68,7 @@ export default defineNuxtConfig({
     serverBundle: { collections: ['lucide', 'simple-icons'] },
     clientBundle: { scan: true },
   },
+  seoFiles: { origin: siteOrigin, exclude: [] },
 
   sortable: {
     defaults: { animation: 150 },

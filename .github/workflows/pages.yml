@@ -44,6 +44,12 @@ jobs:
       - name: Generate the site
         run: yarn site:generate
 
+      # A site without a sitemap must not be deployed.
+      - uses: kurashina-design/.github/actions/check-site@main
+        with:
+          path: site/.output/public
+          origin: https://nuxt-sortable.kurashina.jp
+
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site/.output/public
