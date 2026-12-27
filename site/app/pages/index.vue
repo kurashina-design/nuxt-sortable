@@ -42,27 +42,33 @@ const categories = computed(() => exampleCategories
 
 <template>
   <div>
-    <UPageHero
-      :title="t('hero.title')"
-      :description="t('hero.description')"
-      :links="[
-        { label: t('hero.examples'), to: localePath('/examples'), trailingIcon: 'i-lucide-arrow-right', size: 'xl' },
-        { label: t('hero.start'), to: localePath('/docs/getting-started'), color: 'neutral', variant: 'subtle', size: 'xl' },
-      ]"
-      orientation="horizontal"
-    >
-      <template #headline>
-        <UBadge
-          :label="t('hero.badge')"
-          variant="subtle"
-        />
-      </template>
-      <UCard variant="outline">
-        <DemoFrame stacked>
-          <HeroDemo />
-        </DemoFrame>
-      </UCard>
-    </UPageHero>
+    <div class="relative overflow-hidden">
+      <div
+        class="hero-chevrons pointer-events-none absolute inset-0 -z-10"
+        aria-hidden="true"
+      />
+      <UPageHero
+        :title="t('hero.title')"
+        :description="t('hero.description')"
+        :links="[
+          { label: t('hero.examples'), to: localePath('/examples'), trailingIcon: 'i-lucide-arrow-right', size: 'xl' },
+          { label: t('hero.start'), to: localePath('/docs/getting-started'), color: 'neutral', variant: 'subtle', size: 'xl' },
+        ]"
+        orientation="horizontal"
+      >
+        <template #headline>
+          <UBadge
+            :label="t('hero.badge')"
+            variant="subtle"
+          />
+        </template>
+        <UCard variant="outline">
+          <DemoFrame stacked>
+            <HeroDemo />
+          </DemoFrame>
+        </UCard>
+      </UPageHero>
+    </div>
 
     <UPageSection
       :title="t('features.title')"
