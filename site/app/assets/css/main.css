@@ -45,3 +45,13 @@ main table td:first-child {
 .demo-changed {
   animation: demo-changed 1.5s ease-out;
 }
+
+/* Faint chevrons behind the hero: the V of Vue and the up and down arrows of a sortable list.
+   The pattern is a mask, so its color follows the light and dark themes. */
+.hero-chevrons {
+  background-color: color-mix(in oklab, var(--ui-border), var(--ui-border-accented));
+  mask-image: url("../images/chevrons.svg"), radial-gradient(ellipse at top, black 30%, transparent 75%);
+  mask-size: 112px 104px, 100% 100%;
+  mask-repeat: repeat, no-repeat;
+  mask-composite: intersect;
+}

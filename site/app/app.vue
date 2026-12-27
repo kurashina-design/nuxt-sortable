@@ -27,6 +27,11 @@ const items = computed(() => [
 ])
 
 const { docsNavigation, examplesNavigation } = await useSiteNavigation()
+
+const searchNavigation = computed(() => [
+  { title: t('nav.docs'), path: '/docs', children: docsNavigation.value },
+  { title: t('nav.examples'), path: '/examples', children: examplesNavigation.value.flatMap(group => group.children ?? []) },
+])
 </script>
 
 <template>
@@ -42,6 +47,11 @@ const { docsNavigation, examplesNavigation } = await useSiteNavigation()
       <UNavigationMenu :items="items" />
 
       <template #right>
+        <UContentSearchButton
+          :collapsed="false"
+          class="hidden w-44 lg:flex"
+        />
+        <UContentSearchButton class="lg:hidden" />
         <UButton
           :to="switchLocalePath(otherLocale)"
           :locale="false"
@@ -61,6 +71,7 @@ const { docsNavigation, examplesNavigation } = await useSiteNavigation()
           :aria-label="t('nav.github')"
           color="neutral"
           variant="ghost"
+          class="hidden sm:inline-flex"
         />
       </template>
 
@@ -79,55 +90,14 @@ const { docsNavigation, examplesNavigation } = await useSiteNavigation()
       </template>
     </UHeader>
 
+    <ClientOnly>
+      <SiteSearch :navigation="searchNavigation" />
+    </ClientOnly>
+
     <UMain>
       <NuxtPage />
     </UMain>
 
-    <USeparator />
-
-    <UFooter>
-      <template #left>
-        <div class="text-sm text-muted space-y-1">
-          <ULink
-            to="https://github.com/kurashina-design"
-            target="_blank"
-            class="mb-3 flex items-center gap-2"
-          >
-            <span>{{ t('footer.by') }}</span>
-            <BrandLogo class="h-4" />
-          </ULink>
-          <p>{{ t('footer.copyright') }}</p>
-        </div>
-      </template>
-      <template #right>
-        <i18n-t
-          keypath="footer.builtWith"
-          tag="p"
-          class="text-sm text-muted"
-        >
-          <template #nuxt>
-            <ULink
-              to="https://nuxt.com"
-              target="_blank"
-              class="text-highlighted"
-            >Nuxt</ULink>
-          </template>
-          <template #ui>
-            <ULink
-              to="https://ui.nuxt.com"
-              target="_blank"
-              class="text-highlighted"
-            >Nuxt UI</ULink>
-          </template>
-          <template #content>
-            <ULink
-              to="https://content.nuxt.com"
-              target="_blank"
-              class="text-highlighted"
-            >Nuxt Content</ULink>
-          </template>
-        </i18n-t>
-      </template>
-    </UFooter>
+    <SiteFooter />
   </UApp>
 </template>
