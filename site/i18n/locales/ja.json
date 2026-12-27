@@ -1,5 +1,6 @@
 {
   "nav": {
+    "searchPlaceholder": "ドキュメントと使用例を検索",
     "docs": "ドキュメント",
     "examples": "使用例",
     "github": "GitHub リポジトリ",
@@ -87,9 +88,14 @@
     "toc": "このページの内容"
   },
   "footer": {
-    "copyright": "© 2026 Tomohiro Kaneda (Kurashina Design). ソースコードはMITライセンスです。",
-    "builtWith": "このサイトは{nuxt}、{ui}、{content}で作っています。",
-    "by": "開発："
+    "label": "フッター",
+    "about": "nuxt-sortable は Kurashina\u00a0Design のオープンソース（MIT）",
+    "read": "読む",
+    "gettingStarted": "はじめる",
+    "components": "コンポーネント",
+    "install": "入手する",
+    "connect": "つながる",
+    "copyright": "© 2026 Tomohiro Kaneda (Kurashina Design)"
   },
   "notFound": "ページが見つかりません",
   "brand": {
