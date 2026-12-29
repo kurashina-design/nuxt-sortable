@@ -83,6 +83,10 @@ const tasks = ref([
 
 The site's source is in [`site/`](./site).
 
+## Feedback
+
+nuxt-sortable is getting ready for 1.0. If you have tried it, please [share your feedback](https://github.com/kurashina-design/nuxt-sortable/discussions/15): what you used it for, what was confusing, and what is missing. Reports from real Android devices are especially helpful. Japanese is welcome.
+
 ## Contribution
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md).
