@@ -24,6 +24,7 @@ const columns = computed(() => [
     links: [
       { label: 'GitHub', to: repository },
       { label: 'Issues', to: `${repository}/issues` },
+      { label: t('footer.feedback'), to: `${repository}/discussions/15` },
     ],
   },
 ])
