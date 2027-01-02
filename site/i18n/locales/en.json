@@ -7,6 +7,10 @@
     "language": "日本語",
     "languageLabel": "Switch to Japanese"
   },
+  "seo": {
+    "title": "Drag-and-drop sortable lists for Nuxt",
+    "description": "SSR-safe, typed drag-and-drop lists for Nuxt with v-model. SortableJS runs regular lists and Pragmatic drag and drop runs virtual lists, behind one API."
+  },
   "hero": {
     "badge": "Nuxt 4 module · MIT",
     "title": "Sortable lists for Nuxt",
@@ -35,7 +39,7 @@
     },
     "engine": {
       "title": "Engine-agnostic API",
-      "description": "Use the same sorting code for regular and virtual lists. Props, slots, events and v-model keep the same contract when the underlying engine changes."
+      "description": "Use the same sorting code for regular and virtual lists. Props, slots, events and v-model keep the same contract when the underlying engine changes. Today the engines are SortableJS and Pragmatic drag and drop."
     },
     "autoImport": {
       "title": "Auto-imported",
