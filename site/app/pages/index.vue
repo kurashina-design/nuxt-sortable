@@ -3,10 +3,10 @@ const { t } = useI18n()
 const localePath = useLocalePath()
 
 useSeoMeta({
-  title: 'nuxt-sortable',
-  description: () => t('hero.description'),
-  ogTitle: 'nuxt-sortable',
-  ogDescription: () => t('hero.description'),
+  title: () => t('seo.title'),
+  description: () => t('seo.description'),
+  ogTitle: () => `${t('seo.title')} · nuxt-sortable`,
+  ogDescription: () => t('seo.description'),
 })
 
 const features = computed(() =>

@@ -7,6 +7,10 @@
     "language": "English",
     "languageLabel": "英語に切り替える"
   },
+  "seo": {
+    "title": "Nuxt のためのドラッグ＆ドロップの並べ替えリスト",
+    "description": "SSR でも安全に、v-model と型付きで使える Nuxt の並べ替えリスト。通常リストは SortableJS、仮想リストは Pragmatic drag and drop で動き、書き方は同じです。"
+  },
   "hero": {
     "badge": "Nuxt 4 モジュール · MIT",
     "title": "Nuxt のための並べ替えリスト",
@@ -35,7 +39,7 @@
     },
     "engine": {
       "title": "エンジンに依存しない API",
-      "description": "通常リストと仮想リストに同じ並べ替えコードを書けます。内部のエンジンが変わっても、props、スロット、イベント、v-model の仕様は共通です。"
+      "description": "通常リストと仮想リストに同じ並べ替えコードを書けます。内部のエンジンが変わっても、props、スロット、イベント、v-model の仕様は共通です。今のエンジンは SortableJS と Pragmatic drag and drop です。"
     },
     "autoImport": {
       "title": "自動インポート",
